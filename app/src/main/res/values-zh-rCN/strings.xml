@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">照度计</string>
+    <string name="measure">测量</string>
+    <string name="settings">设置</string>
+    <string name="current_lux">当前</string>
+    <string name="min_label">最小</string>
+    <string name="avg_label">平均</string>
+    <string name="max_label">最大</string>
+    <string name="start">开始</string>
+    <string name="stop">停止</string>
+    <string name="clear">清除</string>
+    <string name="appearance">外观</string>
+    <string name="calibration">校准</string>
+    <string name="about">关于</string>
+    <string name="theme">主题</string>
+    <string name="dynamic_color">动态颜色</string>
+    <string name="language">语言</string>
+    <string name="light">明亮</string>
+    <string name="dark">深色</string>
+    <string name="black">黑色</string>
+    <string name="follow_system">跟随系统</string>
+    <string name="multiplier">倍数</string>
+    <string name="offset">偏移</string>
+    <string name="calibration_formula">显示值 = 测量值 × 倍数 + 偏移</string>
+    <string name="author">作者</string>
+    <string name="contributors">贡献者</string>
+    <string name="project_url">项目地址</string>
+    <string name="select_language">选择语言</string>
+    <string name="enabled">已启用</string>
+    <string name="disabled">已禁用</string>
+    <string name="cancel">取消</string>
+    <string name="back_to_exit_gesture">再划一次退出</string>
+    <string name="back_to_exit_button">再按一次退出</string>
+</resources>
