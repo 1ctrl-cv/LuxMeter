@@ -57,10 +57,9 @@ import com.b84f2246.luxmeter.R
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val projectUrl = "https://github.com/1ctrl-cv/luxmeter"
+    val projectUrl = "https://github.com/1ctrl-cv/LuxMeter"
 
-    var showAuthorMessage by remember { mutableStateOf(false) }
-    var showContributorMessage by remember { mutableStateOf(false) }
+    var showMessage by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -89,10 +88,10 @@ fun AboutScreen(onBack: () -> Unit) {
                 name = "B84F2246",
                 description = "使用 Kotlin 开发",
                 sectionTitle = stringResource(R.string.author),
-                onClick = { showAuthorMessage = !showAuthorMessage }
+                onClick = { showMessage = !showMessage }
             )
             AnimatedVisibility(
-                visible = showAuthorMessage,
+                visible = showMessage,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
@@ -107,7 +106,7 @@ fun AboutScreen(onBack: () -> Unit) {
 //                name = "xxx",
 //                description = "💻",
 //                sectionTitle = stringResource(R.string.contributors),
-//                onClick = { showContributorMessage = !showContributorMessage }
+//                onClick = { showMessage = !showMessage }
 //            )
 //            AnimatedVisibility(
 //                visible = showContributorMessage,
