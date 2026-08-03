@@ -60,6 +60,8 @@ fun AboutScreen(onBack: () -> Unit) {
     val projectUrl = "https://github.com/1ctrl-cv/LuxMeter"
 
     var showMessage by remember { mutableStateOf(false) }
+    var showClaudeMessage by remember { mutableStateOf(false) }
+    var showDeepSeekMessage by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -83,12 +85,15 @@ fun AboutScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
         ) {
             // 作者
-            PersonItem(
+            AuthorItem(
                 avatarResId = R.drawable.b84f2246,
                 name = "B84F2246",
-                description = "使用 Kotlin 开发",
-                sectionTitle = stringResource(R.string.author),
-                onClick = { showMessage = !showMessage }
+                description = "使用进行 Kotlin 开发",
+                onClick = {
+                    showMessage = !showMessage
+                    showClaudeMessage = false
+                    showDeepSeekMessage = false
+                }
             )
             AnimatedVisibility(
                 visible = showMessage,
@@ -101,22 +106,120 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(4.dp))
 
             // 贡献者
-//            PersonItem(
-//                avatarResId = R.drawable.xxx,
-//                name = "xxx",
-//                description = "💻",
-//                sectionTitle = stringResource(R.string.contributors),
-//                onClick = { showMessage = !showMessage }
-//            )
-//            AnimatedVisibility(
-//                visible = showContributorMessage,
-//                enter = expandVertically() + fadeIn(),
-//                exit = shrinkVertically() + fadeOut()
-//            ) {
-//                MessageCard(message = "Happy to help! \uD83D\uDE0A")
-//            }
-//
-//            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                // Claude
+                Card(
+                    modifier = Modifier
+                        .width(90.dp)
+                        .heightIn(min = 98.dp)
+                        .clickable {
+                            showMessage = false
+                            showClaudeMessage = !showClaudeMessage
+                            showDeepSeekMessage = false
+                        }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "AI",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Claude",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "💻",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                // DeepSeek
+                Card(
+                    modifier = Modifier
+                        .width(90.dp)
+                        .heightIn(min = 98.dp)
+                        .clickable {
+                            showMessage = false
+                            showClaudeMessage = false
+                            showDeepSeekMessage = !showDeepSeekMessage
+                        }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "AI",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "DeepSeek",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "💻",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showClaudeMessage,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                MessageCard(message = "Happy to help! 😊")
+            }
+            AnimatedVisibility(
+                visible = showDeepSeekMessage,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                MessageCard(message = "代码写得比我还烂，告辞")
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 项目地址
             Column(
@@ -168,11 +271,10 @@ fun AboutScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun PersonItem(
+private fun AuthorItem(
     avatarResId: Int?,        // drawable 资源 ID，传 null 则用文字占位
     name: String,
     description: String,
-    sectionTitle: String,
     onClick: () -> Unit
 ) {
     Column(
@@ -182,12 +284,6 @@ private fun PersonItem(
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = sectionTitle,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 头像

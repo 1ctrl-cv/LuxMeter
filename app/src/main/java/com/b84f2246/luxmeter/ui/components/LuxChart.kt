@@ -21,9 +21,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
-import com.b84f2246.luxmeter.ui.theme.ChartFill
-import com.b84f2246.luxmeter.ui.theme.ChartGrid
-import com.b84f2246.luxmeter.ui.theme.ChartLine
 import com.b84f2246.luxmeter.viewmodel.LuxDataPoint
 
 @Composable
@@ -34,7 +31,7 @@ fun LuxChart(
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     val transformState = rememberTransformableState { zoomChange, _, _ ->
-        scale = (scale * zoomChange).coerceIn(1f, 10f)
+        scale = (scale * zoomChange).coerceIn(0.1f, 10f)
     }
 
     val textMeasurer = rememberTextMeasurer()
@@ -67,7 +64,7 @@ fun LuxChart(
             for (i in 0..4) {
                 val y = paddingTop + chartH * i / 4f
                 drawLine(
-                    color = ChartGrid,
+                    color = onSurfaceColor.copy(alpha = 0.12f),
                     start = Offset(paddingLeft, y),
                     end = Offset(chartRight, y),
                     strokeWidth = 1f
@@ -87,7 +84,7 @@ fun LuxChart(
                 val x = paddingLeft + ((gridTime - startTime).toFloat() / windowMs) * chartW
                 if (x in paddingLeft..chartRight) {
                     drawLine(
-                        color = ChartGrid,
+                        color = onSurfaceColor.copy(alpha = 0.12f),
                         start = Offset(x, paddingTop),
                         end = Offset(x, chartBottom),
                         strokeWidth = 1f
@@ -153,7 +150,7 @@ fun LuxChart(
                 lineTo(mapX(visible.last().timestamp), chartBottom)
                 close()
             }
-            drawPath(fillPath, color = ChartFill)
+            drawPath(fillPath, color = primaryColor.copy(alpha = 0.25f))
 
             // ===== 折线 =====
             val linePath = Path().apply {
@@ -165,14 +162,14 @@ fun LuxChart(
             }
             drawPath(
                 linePath,
-                color = ChartLine,
+                color = primaryColor,
                 style = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
 
             // ===== 当前值圆点（始终在右边缘）=====
             val nowX = mapX(now)
             val nowY = mapY(lastReal.lux)
-            drawCircle(color = ChartLine, radius = 5f, center = Offset(nowX, nowY))
+            drawCircle(color = primaryColor, radius = 5f, center = Offset(nowX, nowY))
             drawCircle(color = primaryColor, radius = 2.5f, center = Offset(nowX, nowY))
 
             // ===== Y 轴标签 =====

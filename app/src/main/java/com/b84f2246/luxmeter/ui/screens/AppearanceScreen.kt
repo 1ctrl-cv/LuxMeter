@@ -14,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,18 +45,20 @@ import com.b84f2246.luxmeter.viewmodel.SettingsViewModel
 @Composable
 fun AppearanceScreen(
     settingsViewModel: SettingsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLanguageChanged: (String) -> Unit = {}
 ) {
     val theme by settingsViewModel.theme.collectAsState()
+    val amoled by settingsViewModel.amoled.collectAsState()
     val dynamicColor by settingsViewModel.dynamicColor.collectAsState()
     val language by settingsViewModel.language.collectAsState()
 
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
+    // 0=明亮 1=深色 2=跟随系统
     val themeNames = listOf(
         stringResource(R.string.light),
         stringResource(R.string.dark),
-        stringResource(R.string.black),
         stringResource(R.string.follow_system)
     )
 
@@ -63,6 +67,9 @@ fun AppearanceScreen(
         "en" to stringResource(R.string.english),
         "zh" to stringResource(R.string.chinese)
     )
+
+    // 深色是否可能生效（用于决定 AMOLED 开关是否启用）
+    val darkPossible = theme == 1 || theme == 2
 
     Scaffold(
         topBar = {
@@ -85,6 +92,7 @@ fun AppearanceScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
+            // 主题标题
             Text(
                 text = stringResource(R.string.theme),
                 style = MaterialTheme.typography.bodyLarge,
@@ -93,33 +101,57 @@ fun AppearanceScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
-            themeNames.forEachIndexed { index, name ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clickable { settingsViewModel.setTheme(index) }
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    RadioButton(
-                        selected = theme == index,
-                        onClick = { settingsViewModel.setTheme(index) }
-                    )
+            // 主题选项卡片
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                ),
+            ) {
+                Column {
+                    themeNames.forEachIndexed { index, name ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable { settingsViewModel.setTheme(index) }
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            RadioButton(
+                                selected = theme == index,
+                                onClick = { settingsViewModel.setTheme(index) }
+                            )
+                        }
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // AMOLED 深色开关
+            SettingsItem(
+                title = stringResource(R.string.amoled),
+                subtitle = stringResource(R.string.amoled_desc),
+                trailing = {
+                    Switch(
+                        checked = amoled,
+                        enabled = darkPossible,
+                        onCheckedChange = { settingsViewModel.setAmoled(it) }
+                    )
+                }
+            )
+
+            // 动态颜色开关
             SettingsItem(
                 title = stringResource(R.string.dynamic_color),
-                subtitle = if (dynamicColor) stringResource(R.string.enabled)
-                else stringResource(R.string.disabled),
                 trailing = {
                     Switch(
                         checked = dynamicColor,
@@ -128,6 +160,7 @@ fun AppearanceScreen(
                 }
             )
 
+            // 语言
             SettingsItem(
                 title = stringResource(R.string.language),
                 subtitle = languageNames[language] ?: languageNames["system"]!!,
@@ -138,7 +171,7 @@ fun AppearanceScreen(
 
     if (showLanguageDialog) {
         AlertDialog(
-            onDismissRequest = { },
+            onDismissRequest = { showLanguageDialog = false },
             title = { Text(stringResource(R.string.select_language)) },
             text = {
                 Column {
@@ -149,6 +182,8 @@ fun AppearanceScreen(
                                 .heightIn(min = 48.dp)
                                 .clickable {
                                     settingsViewModel.setLanguage(key)
+                                    showLanguageDialog = false
+                                    onLanguageChanged(key)
                                 }
                                 .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -162,6 +197,8 @@ fun AppearanceScreen(
                                 selected = language == key,
                                 onClick = {
                                     settingsViewModel.setLanguage(key)
+                                    showLanguageDialog = false
+                                    onLanguageChanged(key)
                                 }
                             )
                         }
@@ -169,7 +206,7 @@ fun AppearanceScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { }) {
+                TextButton(onClick = { showLanguageDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             }

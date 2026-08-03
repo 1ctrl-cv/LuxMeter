@@ -14,10 +14,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.b84f2246.luxmeter.BuildConfig
 import com.b84f2246.luxmeter.R
 import com.b84f2246.luxmeter.ui.components.SettingsItem
 import com.b84f2246.luxmeter.viewmodel.SettingsViewModel
-import com.b84f2246.luxmeter.BuildConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +34,6 @@ fun SettingsScreen(
     val themeNames = listOf(
         stringResource(R.string.light),
         stringResource(R.string.dark),
-        stringResource(R.string.black),
         stringResource(R.string.follow_system)
     )
 
@@ -53,7 +52,7 @@ fun SettingsScreen(
         ) {
             SettingsItem(
                 title = stringResource(R.string.appearance),
-                subtitle = themeNames.getOrElse(theme) { themeNames[3] },
+                subtitle = themeNames.getOrElse(theme) { stringResource(R.string.follow_system) },
                 onClick = onNavigateToAppearance
             )
             SettingsItem(

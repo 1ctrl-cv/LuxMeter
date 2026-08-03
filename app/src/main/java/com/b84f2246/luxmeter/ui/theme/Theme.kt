@@ -30,7 +30,7 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
 )
 
-private val BlackColorScheme = darkColorScheme(
+private val AmoledColorScheme = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = DarkOnPrimary,
     background = BlackBackground,
@@ -42,23 +42,30 @@ private val BlackColorScheme = darkColorScheme(
 
 @Composable
 fun LuxMeterTheme(
-    themeMode: Int = 3,
+    themeMode: Int = 2,      // 0=明亮 1=深色 2=跟随系统
+    amoled: Boolean = false,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {
         0 -> false
         1 -> true
-        2 -> true
         else -> isSystemInDarkTheme()
     }
 
     val colorScheme = when {
+        useDark && amoled && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            dynamicDarkColorScheme(context).copy(
+                background = BlackBackground,
+                surface = BlackBackground
+            )
+        }
+        useDark && amoled -> AmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        themeMode == 2 -> BlackColorScheme
         useDark -> DarkColorScheme
         else -> LightColorScheme
     }

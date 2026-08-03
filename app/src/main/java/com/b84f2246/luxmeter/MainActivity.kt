@@ -1,6 +1,11 @@
 package com.b84f2246.luxmeter
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,7 +37,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +53,42 @@ import com.b84f2246.luxmeter.viewmodel.SettingsViewModel
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        const val APP_PREFS = "luxmeter_prefs"
+        const val KEY_LANGUAGE = "language"
+
+        /** 语言切换时暂存，避免 DataStore 异步写入的竞态条件 */
+        @Volatile
+        var pendingLanguage: String? = null
+    }
+
+    /**
+     * 在 Activity 构造阶段用正确的 locale 包装 Context ——
+     * attachBaseContext 由系统在最早时机调用，不受 getResources() 时序限制，
+     * 对冷启动和 recreate() 都安全。
+     */
+    override fun attachBaseContext(newBase: Context) {
+        val language = pendingLanguage.also { pendingLanguage = null }
+            ?: newBase.getSharedPreferences(APP_PREFS, MODE_PRIVATE)
+                .getString(KEY_LANGUAGE, "system") ?: "system"
+
+        val wrappedContext = if (language != "system") {
+            val locale = when (language) {
+                "en" -> Locale.ENGLISH
+                "zh" -> Locale.CHINESE
+                else -> null
+            }
+            if (locale != null) {
+                val config = Configuration(newBase.resources.configuration)
+                config.setLocale(locale)
+                newBase.createConfigurationContext(config)
+            } else newBase
+        } else newBase
+
+        super.attachBaseContext(wrappedContext)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -57,29 +97,16 @@ class MainActivity : ComponentActivity() {
             val luxViewModel: LuxViewModel = viewModel()
 
             val theme by settingsViewModel.theme.collectAsState()
+            val amoled by settingsViewModel.amoled.collectAsState()
             val dynamicColor by settingsViewModel.dynamicColor.collectAsState()
-            val language by settingsViewModel.language.collectAsState()
             val multiplier by settingsViewModel.multiplier.collectAsState()
             val offset by settingsViewModel.offset.collectAsState()
-
-            // 语言切换用 AppCompatDelegate 方式避免警告
-            LaunchedEffect(language) {
-                val locale = when (language) {
-                    "en" -> Locale.ENGLISH
-                    "zh" -> Locale.CHINESE
-                    else -> Locale.getDefault()
-                }
-                val config = resources.configuration
-                config.setLocale(locale)
-                @Suppress("DEPRECATION")
-                resources.updateConfiguration(config, resources.displayMetrics)
-            }
 
             LaunchedEffect(multiplier, offset) {
                 luxViewModel.updateCalibration(multiplier, offset)
             }
 
-            LuxMeterTheme(themeMode = theme, dynamicColor = dynamicColor) {
+            LuxMeterTheme(themeMode = theme, amoled = amoled, dynamicColor = dynamicColor) {
                 MainApp(
                     luxViewModel = luxViewModel,
                     settingsViewModel = settingsViewModel
@@ -93,16 +120,18 @@ enum class SettingsSubPage {
     MAIN, APPEARANCE, CALIBRATION, ABOUT
 }
 
+@SuppressLint("LocalContextResourcesRead")
 @Composable
 private fun MainApp(
     luxViewModel: LuxViewModel,
     settingsViewModel: SettingsViewModel
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     var settingsSubPage by remember { mutableStateOf(SettingsSubPage.MAIN) }
     var lastBackTime by remember { mutableLongStateOf(0L) }
     val context = LocalContext.current
 
+    @Suppress("DiscouragedApi")
     val isGestureNav = remember {
         val resourceId = context.resources.getIdentifier(
             "config_navBarInteractionMode", "integer", "android"
@@ -157,7 +186,7 @@ private fun MainApp(
                     selected = selectedTab == 1,
                     onClick = {
                         selectedTab = 1
-                        SettingsSubPage.MAIN
+                        settingsSubPage = SettingsSubPage.MAIN
                     },
                     icon = {
                         Icon(
@@ -192,7 +221,21 @@ private fun MainApp(
                 1 -> SettingsNav(
                     settingsViewModel = settingsViewModel,
                     subPage = settingsSubPage,
-                    onSubPageChange = { settingsSubPage = it }
+                    onSubPageChange = { settingsSubPage = it },
+                    onLanguageChanged = { language ->
+                        // 1. 暂存语言（避免 DataStore 竞态）
+                        MainActivity.pendingLanguage = language
+                        // 2. 同步写入 SharedPreferences
+                        context.getSharedPreferences(
+                            MainActivity.APP_PREFS, Context.MODE_PRIVATE
+                        ).edit().putString(MainActivity.KEY_LANGUAGE, language).apply()
+                        // 3. 切回首页，等导航动画播完再重建 Activity
+                        settingsSubPage = SettingsSubPage.MAIN
+                        selectedTab = 0
+                        Handler(Looper.getMainLooper()).postDelayed({
+                            (context as? ComponentActivity)?.recreate()
+                        }, 400)
+                    }
                 )
             }
         }
@@ -203,7 +246,8 @@ private fun MainApp(
 private fun SettingsNav(
     settingsViewModel: SettingsViewModel,
     subPage: SettingsSubPage,
-    onSubPageChange: (SettingsSubPage) -> Unit
+    onSubPageChange: (SettingsSubPage) -> Unit,
+    onLanguageChanged: (String) -> Unit
 ) {
     AnimatedContent(
         targetState = subPage,
@@ -227,7 +271,8 @@ private fun SettingsNav(
             )
             SettingsSubPage.APPEARANCE -> AppearanceScreen(
                 settingsViewModel = settingsViewModel,
-                onBack = { onSubPageChange(SettingsSubPage.MAIN) }
+                onBack = { onSubPageChange(SettingsSubPage.MAIN) },
+                onLanguageChanged = onLanguageChanged
             )
             SettingsSubPage.CALIBRATION -> CalibrationScreen(
                 settingsViewModel = settingsViewModel,

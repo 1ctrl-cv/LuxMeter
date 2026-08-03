@@ -4,19 +4,19 @@ plugins {
 }
 
 android {
-    namespace = "com.b84f2246.luxmeter"
-    compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
+    signingConfigs {
+        create("release") {
         }
     }
+    namespace = "com.b84f2246.luxmeter"
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.b84f2246.luxmeter"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
-        versionName = "0.0.1"
+        versionName = "0.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -24,6 +24,21 @@ android {
     }
 
     buildTypes {
+        debug {
+            fun getGitHash(): String {
+                return try {
+                    val process = ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+                        .directory(rootDir)
+                        .start()
+                    process.inputStream.bufferedReader().use { it.readText().trim() }
+                } catch (e: Exception) {
+                    "unknown"
+                }
+            }
+
+            val gitHash = getGitHash()
+            versionNameSuffix = "-$gitHash"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

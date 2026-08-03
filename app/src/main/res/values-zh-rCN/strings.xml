@@ -18,17 +18,14 @@
     <string name="language">语言</string>
     <string name="light">明亮</string>
     <string name="dark">深色</string>
-    <string name="black">黑色</string>
+    <string name="amoled">AMOLED 深色模式</string>
+    <string name="amoled_desc">在深色模式使用纯黑背景</string>
     <string name="follow_system">跟随系统</string>
     <string name="multiplier">倍数</string>
     <string name="offset">偏移</string>
     <string name="calibration_formula">显示值 = 测量值 × 倍数 + 偏移</string>
-    <string name="author">作者</string>
-    <string name="contributors">贡献者</string>
     <string name="project_url">项目地址</string>
     <string name="select_language">选择语言</string>
-    <string name="enabled">已启用</string>
-    <string name="disabled">已禁用</string>
     <string name="cancel">取消</string>
     <string name="back_to_exit_gesture">再划一次退出</string>
     <string name="back_to_exit_button">再按一次退出</string>
