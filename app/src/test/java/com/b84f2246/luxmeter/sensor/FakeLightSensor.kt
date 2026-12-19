@@ -8,16 +8,21 @@ class FakeLightSensor(
     var startCalls = 0
     var stopCalls = 0
     var isRegistered = false
+    var activeSamplingRate: SamplingRate? = null
+    val requestedSamplingRates = mutableListOf<SamplingRate>()
 
-    override fun start(): Boolean {
+    override fun start(samplingRate: SamplingRate): Boolean {
         startCalls++
+        requestedSamplingRates += samplingRate
         isRegistered = isAvailable && startResult
+        activeSamplingRate = if (isRegistered) samplingRate else null
         return isRegistered
     }
 
     override fun stop() {
         stopCalls++
         isRegistered = false
+        activeSamplingRate = null
     }
 
     fun emit(rawLux: Float) {

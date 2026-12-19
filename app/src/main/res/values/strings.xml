@@ -16,6 +16,12 @@
     <string name="clear">Clear</string>
     <string name="appearance">Appearance</string>
     <string name="calibration">Calibration</string>
+    <string name="sampling_rate">Sampling Rate</string>
+    <string name="select_sampling_rate">Select Sampling Rate</string>
+    <string name="sampling_rate_fastest">Fastest (device maximum)</string>
+    <string name="sampling_rate_fast">Fast (~50 Hz)</string>
+    <string name="sampling_rate_standard">Standard (~15 Hz)</string>
+    <string name="sampling_rate_power_saving">Power saving (~5 Hz)</string>
     <string name="about">About</string>
     <string name="theme">Theme</string>
     <string name="dynamic_color">Dynamic Color</string>

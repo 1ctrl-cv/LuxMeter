@@ -15,6 +15,12 @@
     <string name="clear">清除</string>
     <string name="appearance">外观</string>
     <string name="calibration">校准</string>
+    <string name="sampling_rate">采样率</string>
+    <string name="select_sampling_rate">选择采样率</string>
+    <string name="sampling_rate_fastest">最快（设备最高速率）</string>
+    <string name="sampling_rate_fast">较快（约 50 Hz）</string>
+    <string name="sampling_rate_standard">标准（约 15 Hz）</string>
+    <string name="sampling_rate_power_saving">省电（约 5 Hz）</string>
     <string name="about">关于</string>
     <string name="theme">主题</string>
     <string name="dynamic_color">动态颜色</string>

@@ -2,6 +2,7 @@ package com.b84f2246.luxmeter.viewmodel
 
 import android.app.Application
 import com.b84f2246.luxmeter.sensor.FakeLightSensor
+import com.b84f2246.luxmeter.sensor.SamplingRate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -428,5 +429,112 @@ class LuxViewModelTest {
         assertEquals(1_000L, vm.chartTick.value)
         assertEquals(1, sensor.stopCalls)
         assertFalse(sensor.isRegistered)
+    }
+
+    @Test
+    fun defaultSamplingRate_isStandard() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+
+        vm.toggleRunning()
+
+        assertEquals(SamplingRate.STANDARD, sensor.activeSamplingRate)
+        assertEquals(listOf(SamplingRate.STANDARD), sensor.requestedSamplingRates)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun samplingRateChosenBeforeStart_isUsedForRegistration() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+
+        vm.updateSamplingRate(SamplingRate.POWER_SAVING)
+        assertEquals(0, sensor.startCalls)
+
+        vm.toggleRunning()
+
+        assertEquals(SamplingRate.POWER_SAVING, sensor.activeSamplingRate)
+        assertEquals(listOf(SamplingRate.POWER_SAVING), sensor.requestedSamplingRates)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun samplingRateChangeWhileMeasuring_reRegistersImmediatelyAndKeepsHistoryAndState() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+        vm.toggleRunning()
+        sensor.emit(100f)
+        assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
+
+        vm.updateSamplingRate(SamplingRate.FAST)
+
+        assertEquals(2, sensor.startCalls)
+        assertTrue(sensor.isRegistered)
+        assertEquals(SamplingRate.FAST, sensor.activeSamplingRate)
+        assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
+        assertTrue(vm.isRunning.value)
+        assertEquals(100f, vm.currentLux.value!!, 0f)
+        assertEquals(listOf(100f), vm.history.value.map { it.lux })
+
+        sensor.emit(250f)
+        assertEquals(listOf(100f, 250f), vm.history.value.map { it.lux })
+        assertEquals(250f, vm.currentLux.value!!, 0f)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun samplingRateChangeWhileWaiting_keepsWaitingForFirstSample() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+        vm.toggleRunning()
+        assertEquals(MeasurementState.WAITING_FOR_READING, vm.measurementState.value)
+
+        vm.updateSamplingRate(SamplingRate.FASTEST)
+
+        assertEquals(SamplingRate.FASTEST, sensor.activeSamplingRate)
+        assertEquals(MeasurementState.WAITING_FOR_READING, vm.measurementState.value)
+        assertTrue(vm.isRunning.value)
+        assertTrue(vm.history.value.isEmpty())
+        assertNull(vm.currentLux.value)
+
+        sensor.emit(42f)
+        assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
+        assertEquals(42f, vm.currentLux.value!!, 0f)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun samplingRateChangeWhileStopped_doesNotRegisterUntilStartedAgain() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+        vm.toggleRunning()
+        sensor.emit(80f)
+        vm.toggleRunning()
+        assertEquals(1, sensor.startCalls)
+
+        vm.updateSamplingRate(SamplingRate.FASTEST)
+
+        assertEquals(1, sensor.startCalls)
+        assertFalse(sensor.isRegistered)
+        assertEquals(MeasurementState.STOPPED, vm.measurementState.value)
+
+        vm.toggleRunning()
+
+        assertEquals(SamplingRate.FASTEST, sensor.activeSamplingRate)
+        assertEquals(MeasurementState.WAITING_FOR_READING, vm.measurementState.value)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun unchangedSamplingRate_doesNotReRegisterRunningSensor() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+        vm.toggleRunning()
+
+        vm.updateSamplingRate(SamplingRate.DEFAULT)
+
+        assertEquals(1, sensor.startCalls)
+        assertEquals(SamplingRate.DEFAULT, sensor.activeSamplingRate)
+        vm.toggleRunning()
     }
 }

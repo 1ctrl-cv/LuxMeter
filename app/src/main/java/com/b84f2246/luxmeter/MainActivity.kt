@@ -102,9 +102,13 @@ class MainActivity : ComponentActivity() {
             val dynamicColor by settingsViewModel.dynamicColor.collectAsState()
             val multiplier by settingsViewModel.multiplier.collectAsState()
             val offset by settingsViewModel.offset.collectAsState()
+            val samplingRate by settingsViewModel.samplingRate.collectAsState()
 
             LaunchedEffect(multiplier, offset) {
                 luxViewModel.updateCalibration(multiplier, offset)
+            }
+            LaunchedEffect(samplingRate) {
+                luxViewModel.updateSamplingRate(samplingRate)
             }
 
             LuxMeterTheme(themeMode = theme, amoled = amoled, dynamicColor = dynamicColor) {

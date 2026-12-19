@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.b84f2246.luxmeter.sensor.LightSensor
 import com.b84f2246.luxmeter.sensor.LightSensorManager
+import com.b84f2246.luxmeter.sensor.SamplingRate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +71,7 @@ class LuxViewModel @JvmOverloads constructor(
 
     private var multiplier = 1.0f
     private var offset = 0.0f
+    private var samplingRate = SamplingRate.DEFAULT
     private var rawHistory: List<RawLuxSample> = emptyList()
     private var latestRawLux = 0f
 
@@ -155,13 +157,37 @@ class LuxViewModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * 更新采样率档位。空闲时只保存供下次开始使用；运行中立即重新注册监听，
+     * 保留已有历史与当前测量状态。若新档位注册失败会尝试恢复旧档位。
+     */
+    fun updateSamplingRate(rate: SamplingRate) {
+        if (samplingRate == rate) return
+        val previous = samplingRate
+        samplingRate = rate
+        if (!_isRunning.value) return
+
+        val restarted = runCatching { sensor.start(rate) }.getOrDefault(false)
+        if (restarted) return
+
+        val restored = runCatching { sensor.start(previous) }.getOrDefault(false)
+        if (restored) {
+            samplingRate = previous
+        } else {
+            _isRunning.value = false
+            stopTick()
+            hasFreshReading = false
+            _measurementState.value = MeasurementState.SENSOR_UNAVAILABLE
+        }
+    }
+
     private fun startMeasurement() {
         if (!sensor.isAvailable) {
             _measurementState.value = MeasurementState.SENSOR_UNAVAILABLE
             return
         }
 
-        val started = runCatching { sensor.start() }.getOrDefault(false)
+        val started = runCatching { sensor.start(samplingRate) }.getOrDefault(false)
         if (!started) {
             _isRunning.value = false
             stopTick()

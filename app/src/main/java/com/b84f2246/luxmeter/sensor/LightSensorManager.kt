@@ -16,17 +16,24 @@ class LightSensorManager(context: Context) : LightSensor, SensorEventListener {
 
     override var onLuxChanged: ((Float) -> Unit)? = null
     private var isRunning = false
+    private var currentSamplingRate: SamplingRate? = null
 
-    override fun start(): Boolean {
-        if (isRunning) return true
+    override fun start(samplingRate: SamplingRate): Boolean {
+        if (isRunning && currentSamplingRate == samplingRate) return true
+        if (isRunning) {
+            sensorManager.unregisterListener(this)
+            isRunning = false
+            currentSamplingRate = null
+        }
         val sensor = lightSensor ?: return false
         val registered = sensorManager.registerListener(
             this,
             sensor,
-            SensorManager.SENSOR_DELAY_FASTEST
+            samplingRate.sensorDelay
         )
         if (registered) {
             isRunning = true
+            currentSamplingRate = samplingRate
         }
         return registered
     }
@@ -35,6 +42,7 @@ class LightSensorManager(context: Context) : LightSensor, SensorEventListener {
         if (!isRunning) return
         sensorManager.unregisterListener(this)
         isRunning = false
+        currentSamplingRate = null
     }
 
     override fun onSensorChanged(event: SensorEvent?) {

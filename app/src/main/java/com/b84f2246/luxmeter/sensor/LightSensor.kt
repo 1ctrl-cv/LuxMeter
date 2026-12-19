@@ -7,8 +7,11 @@ interface LightSensor {
     val isAvailable: Boolean
     var onLuxChanged: ((Float) -> Unit)?
 
-    /** 开始监听；成功返回 true。重复调用应保持幂等。 */
-    fun start(): Boolean
+    /**
+     * 按指定档位开始监听；成功返回 true。
+     * 已在运行时传入不同档位应重新注册，传入相同档位保持幂等。
+     */
+    fun start(samplingRate: SamplingRate): Boolean
 
     fun stop()
 }
