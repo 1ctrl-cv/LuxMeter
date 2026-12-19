@@ -71,7 +71,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -88,7 +88,7 @@ fun AboutScreen(onBack: () -> Unit) {
             AuthorItem(
                 avatarResId = R.drawable.b84f2246,
                 name = "B84F2246",
-                description = "使用进行 Kotlin 开发",
+                description = stringResource(R.string.about_author_description),
                 onClick = {
                     showMessage = !showMessage
                     showClaudeMessage = false

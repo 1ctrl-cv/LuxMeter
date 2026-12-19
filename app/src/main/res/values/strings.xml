@@ -42,6 +42,10 @@
     <string name="chinese" translatable="false">中文</string>
     <string name="select_language">Select Language</string>
     <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+    <string name="chart_no_data">No data</string>
+    <string name="chart_seconds_ago">%1$ds</string>
+    <string name="about_author_description">Developed with Kotlin</string>
     <string name="back_to_exit_gesture">Swipe back again to exit</string>
     <string name="back_to_exit_button">Press back again to exit</string>
 </resources>

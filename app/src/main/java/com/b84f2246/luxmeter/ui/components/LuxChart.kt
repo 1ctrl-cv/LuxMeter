@@ -15,12 +15,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.b84f2246.luxmeter.viewmodel.LuxDataPoint
+import java.util.Locale
+import com.b84f2246.luxmeter.R
 
 @Composable
 fun LuxChart(
@@ -35,6 +38,8 @@ fun LuxChart(
     }
 
     val textMeasurer = rememberTextMeasurer()
+    val noDataLabel = stringResource(R.string.chart_no_data)
+    val secondsAgoFormat = stringResource(R.string.chart_seconds_ago)
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
     val primaryColor = MaterialTheme.colorScheme.primary
     val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
@@ -96,7 +101,7 @@ fun LuxChart(
             fun xLabelText(index: Int, intervals: Int): String {
                 val t = startTime + windowMs * index / intervals
                 val secAgo = ((now - t) / 1000).toInt()
-                return "${secAgo}s"
+                return String.format(Locale.getDefault(), secondsAgoFormat, secAgo)
             }
 
             // ===== 按实测文字尺寸计算留白 =====
@@ -216,7 +221,7 @@ fun LuxChart(
 
             // ===== 无数据 =====
             if (!hasVisibleData) {
-                val noData = textMeasurer.measure("No data", noDataStyle)
+                val noData = textMeasurer.measure(noDataLabel, noDataStyle)
                 drawText(
                     textLayoutResult = noData,
                     topLeft = Offset(
