@@ -35,8 +35,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.b84f2246.luxmeter.R
 import com.b84f2246.luxmeter.ui.components.LuxChart
-import com.b84f2246.luxmeter.viewmodel.MeasurementState
 import com.b84f2246.luxmeter.viewmodel.LuxViewModel
+import com.b84f2246.luxmeter.viewmodel.MeasurementState
 
 @Composable
 fun MeasureScreen(viewModel: LuxViewModel) {

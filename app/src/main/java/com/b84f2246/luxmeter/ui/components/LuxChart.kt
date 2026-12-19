@@ -25,9 +25,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.b84f2246.luxmeter.R
 import com.b84f2246.luxmeter.viewmodel.LuxDataPoint
 import java.util.Locale
-import com.b84f2246.luxmeter.R
 
 @Composable
 fun LuxChart(

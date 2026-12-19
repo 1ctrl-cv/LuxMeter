@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.b84f2246.luxmeter.ui.screens.AboutScreen
 import com.b84f2246.luxmeter.ui.screens.AppearanceScreen
@@ -52,7 +53,6 @@ import com.b84f2246.luxmeter.ui.theme.LuxMeterTheme
 import com.b84f2246.luxmeter.viewmodel.LuxViewModel
 import com.b84f2246.luxmeter.viewmodel.SettingsViewModel
 import java.util.Locale
-import androidx.core.content.edit
 
 class MainActivity : ComponentActivity() {
 
