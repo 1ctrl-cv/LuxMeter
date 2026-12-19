@@ -52,7 +52,7 @@ fun CalibrationScreen(
 
     val focusManager = LocalFocusManager.current
 
-    // 输入期间文本框是唯一来源；只有外部持久化值真正变化时才在未聚焦状态下回填。
+    // 输入期间，文本框是唯一来源；只有外部持久化值真正变化时才在未聚焦状态下回填。
     var multiplierText by rememberSaveable { mutableStateOf(multiplier.toString()) }
     var offsetText by rememberSaveable { mutableStateOf(offset.toString()) }
     var multiplierFocused by remember { mutableStateOf(false) }

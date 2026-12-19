@@ -10,8 +10,7 @@
     <string name="lux_unit" translatable="false">lux</string>
     <string name="sensor_unavailable">Light sensor unavailable</string>
     <string name="waiting_for_reading">Waiting for reading…</string>
-    <string name="measurement_stopped_last_reading">Stopped · last reading</string>
-    <string name="stats_range_follows_chart">Statistics range: last %1$d s · follows chart zoom</string>
+    <string name="stats_range_follows_chart">Statistics range: last %1$d s</string>
     <string name="reset_chart_zoom">Reset zoom to %1$d s</string>
     <string name="chart_description_no_data">Lux history chart: no data yet.</string>
     <string name="chart_description_waiting">Lux history chart: waiting for the first reading.</string>

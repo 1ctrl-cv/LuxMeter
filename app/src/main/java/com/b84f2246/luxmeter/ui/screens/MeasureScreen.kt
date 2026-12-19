@@ -81,8 +81,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
     val statusText = when (measurementState) {
         MeasurementState.SENSOR_UNAVAILABLE -> stringResource(R.string.sensor_unavailable)
         MeasurementState.WAITING_FOR_READING -> stringResource(R.string.waiting_for_reading)
-        MeasurementState.STOPPED -> stringResource(R.string.measurement_stopped_last_reading)
-        MeasurementState.IDLE, MeasurementState.MEASURING -> ""
+        MeasurementState.IDLE, MeasurementState.MEASURING, MeasurementState.STOPPED -> ""
     }
     val statusColor = if (measurementState == MeasurementState.SENSOR_UNAVAILABLE) {
         MaterialTheme.colorScheme.error
@@ -91,12 +90,12 @@ fun MeasureScreen(viewModel: LuxViewModel) {
     }
     val chartData = if (showValues) history else emptyList()
     val hasStats = showValues && currentLux != null && minLux != null && avgLux != null && maxLux != null
-    val chartDescription = when {
-        measurementState == MeasurementState.WAITING_FOR_READING ->
+    val chartDescription = when (measurementState) {
+        MeasurementState.WAITING_FOR_READING ->
             stringResource(R.string.chart_description_waiting)
-        measurementState == MeasurementState.SENSOR_UNAVAILABLE ->
+        MeasurementState.SENSOR_UNAVAILABLE ->
             stringResource(R.string.chart_description_unavailable)
-        measurementState == MeasurementState.STOPPED && hasStats ->
+        MeasurementState.STOPPED if hasStats ->
             pluralStringResource(
                 R.plurals.chart_description_stopped_stats,
                 chartWindowSeconds,
@@ -106,7 +105,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                 displayValue(avgLux),
                 displayValue(maxLux)
             )
-        measurementState == MeasurementState.MEASURING && hasStats ->
+        MeasurementState.MEASURING if hasStats ->
             pluralStringResource(
                 R.plurals.chart_description_stats,
                 chartWindowSeconds,

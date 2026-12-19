@@ -16,7 +16,7 @@ internal data class ChartLayout(
 
 /**
  * 所有入参都使用像素。结构间距由调用方把 dp 转为像素，标签尺寸由 TextMeasurer 实测，
- * 因此高密度屏和大字体都会得到各自正确的留白。
+ * 因此高密度屏和大字体都会得到正确留白。
  */
 internal fun computeChartLayout(
     canvasWidth: Float,
