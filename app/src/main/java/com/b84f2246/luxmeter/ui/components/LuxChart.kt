@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.b84f2246.luxmeter.viewmodel.LuxDataPoint
 
@@ -50,30 +51,140 @@ fun LuxChart(
         ) {
             val w = size.width
             val h = size.height
-            val paddingLeft = 60f
-            val paddingBottom = 40f
-            val paddingTop = 20f
-            val paddingRight = 20f
 
-            val chartW = w - paddingLeft - paddingRight
-            val chartH = h - paddingTop - paddingBottom
-            val chartBottom = h - paddingBottom
-            val chartRight = w - paddingRight
+            // 结构尺寸使用 dp，文字使用 sp；两者都在这里换成 Canvas 的像素单位。
+            val outerPadding = 4.dp.toPx()
+            val axisGap = 6.dp.toPx()
+            val labelStyle = TextStyle(color = onSurfaceColor, fontSize = 10.sp)
+            val noDataStyle = TextStyle(color = onSurfaceColor, fontSize = 14.sp)
 
             val windowMs = (60_000L / scale).toLong()
             // tick 在运行时由 ViewModel 驱动；停止后保留最后一次 tick，冻结时间轴。
             val now = if (tick > 0L) tick else System.currentTimeMillis()
             val startTime = now - windowMs
 
-            // ===== 横向网格 =====
-            for (i in 0..4) {
-                val y = paddingTop + chartH * i / 4f
-                drawLine(
-                    color = outlineVariantColor,
-                    start = Offset(paddingLeft, y),
-                    end = Offset(chartRight, y),
-                    strokeWidth = 1f
+            // ===== 准备可见数据与量程 =====
+            val visible = data.filter { it.timestamp >= startTime }.toMutableList()
+            val hasVisibleData = visible.isNotEmpty()
+            if (hasVisibleData) {
+                // 左边界平滑：包含窗口前最后一个点，使折线从左侧平滑滑入而非跳断
+                val beforeWindow = data.lastOrNull { it.timestamp < startTime }
+                if (beforeWindow != null) {
+                    visible.add(0, beforeWindow)
+                }
+
+                // 把最后一个值延伸到当前时间，让折线始终到右边缘
+                val lastReal = visible.last()
+                if (lastReal.timestamp < now) {
+                    visible.add(LuxDataPoint(now, lastReal.lux))
+                }
+            }
+
+            val dataMax = if (hasVisibleData) visible.maxOf { it.lux } else 1f
+            val displayMax = if (dataMax < 1f) 1f else dataMax * 1.1f
+            val displayMin = 0f
+            val luxRange = displayMax - displayMin
+
+            fun yLabelText(index: Int, intervals: Int): String {
+                val luxVal = displayMax - (displayMax - displayMin) * index / intervals.toFloat()
+                return when {
+                    luxVal >= 10000 -> "%.0fk".format(luxVal / 1000f)
+                    luxVal >= 1000 -> "%.1fk".format(luxVal / 1000f)
+                    luxVal >= 100 -> "%.0f".format(luxVal)
+                    luxVal >= 10 -> "%.1f".format(luxVal)
+                    else -> "%.2f".format(luxVal)
+                }
+            }
+
+            fun xLabelText(index: Int, intervals: Int): String {
+                val t = startTime + windowMs * index / intervals
+                val secAgo = ((now - t) / 1000).toInt()
+                return "${secAgo}s"
+            }
+
+            // ===== 按实测文字尺寸计算留白 =====
+            val maxYIntervals = 4
+            val maxXIntervals = 6
+            val zeroLabel = textMeasurer.measure("0", labelStyle)
+            val initialYLabels = if (hasVisibleData) {
+                (0..maxYIntervals).map {
+                    textMeasurer.measure(yLabelText(it, maxYIntervals), labelStyle)
+                }
+            } else {
+                listOf(zeroLabel)
+            }
+            val maxYLabelWidth = initialYLabels.maxOf { it.size.width }.toFloat()
+            val maxYLabelHeight = initialYLabels.maxOf { it.size.height }.toFloat()
+
+            // 以默认刻度数下的 X 标签为基准估算最宽标签；实际刻度只会更少。
+            val candidateXLabels = (0..maxXIntervals).map {
+                textMeasurer.measure(xLabelText(it, maxXIntervals), labelStyle)
+            }
+            val maxCandidateXLabelWidth = candidateXLabels.maxOf { it.size.width }.toFloat()
+            val maxXLabelHeight = candidateXLabels.maxOf { it.size.height }.toFloat()
+
+            var layout = computeChartLayout(
+                canvasWidth = w,
+                canvasHeight = h,
+                maxYLabelWidth = maxYLabelWidth,
+                maxYLabelHeight = maxYLabelHeight,
+                maxXLabelHeight = maxXLabelHeight,
+                axisGap = axisGap,
+                outerPadding = outerPadding
+            )
+            if (!layout.isValid) return@Canvas
+
+            // 大字体/小空间时减少 Y 轴刻度，保证相邻标签之间仍留有间距。
+            val yIntervals = if (hasVisibleData) {
+                chooseYAxisIntervalCount(
+                    chartHeight = layout.height,
+                    labelHeight = maxYLabelHeight,
+                    minGap = axisGap,
+                    maxIntervals = maxYIntervals
                 )
+            } else {
+                0
+            }
+            val yLabels = if (yIntervals > 0) {
+                (0..yIntervals).map {
+                    textMeasurer.measure(yLabelText(it, yIntervals), labelStyle)
+                }
+            } else {
+                emptyList()
+            }
+            if (yLabels.isNotEmpty()) {
+                val actualMaxYWidth = yLabels.maxOf { it.size.width }.toFloat()
+                layout = computeChartLayout(
+                    canvasWidth = w,
+                    canvasHeight = h,
+                    maxYLabelWidth = actualMaxYWidth,
+                    maxYLabelHeight = maxYLabelHeight,
+                    maxXLabelHeight = maxXLabelHeight,
+                    axisGap = axisGap,
+                    outerPadding = outerPadding
+                )
+                if (!layout.isValid) return@Canvas
+            }
+
+            val chartW = layout.width
+            val chartH = layout.height
+            val chartLeft = layout.left
+            val chartTop = layout.top
+            val chartRight = layout.right
+            val chartBottom = layout.bottom
+
+            // ===== 横向网格 =====
+            val horizontalIntervals = if (hasVisibleData) yIntervals else maxYIntervals
+            if (horizontalIntervals > 0) {
+                for (i in 0..horizontalIntervals) {
+                    val y = chartTop + chartH * i / horizontalIntervals.toFloat()
+                    drawLine(
+                        color = outlineVariantColor,
+                        start = Offset(chartLeft, y),
+                        end = Offset(chartRight, y),
+                        strokeWidth = 1f
+                    )
+                }
             }
 
             // ===== 竖向网格（随时间滚动）=====
@@ -86,11 +197,11 @@ fun LuxChart(
             val firstGridTime = ((startTime / gridIntervalMs) + 1) * gridIntervalMs
             var gridTime = firstGridTime
             while (gridTime <= now) {
-                val x = paddingLeft + ((gridTime - startTime).toFloat() / windowMs) * chartW
-                if (x in paddingLeft..chartRight) {
+                val x = chartLeft + ((gridTime - startTime).toFloat() / windowMs) * chartW
+                if (x in chartLeft..chartRight) {
                     drawLine(
                         color = outlineVariantColor,
-                        start = Offset(x, paddingTop),
+                        start = Offset(x, chartTop),
                         end = Offset(x, chartBottom),
                         strokeWidth = 1f
                     )
@@ -101,88 +212,61 @@ fun LuxChart(
             // ===== 图表边框 =====
             drawRect(
                 color = outlineVariantColor,
-                topLeft = Offset(paddingLeft, paddingTop),
+                topLeft = Offset(chartLeft, chartTop),
                 size = Size(chartW, chartH),
                 style = Stroke(width = 1f)
             )
 
             // ===== 无数据 =====
-            val labelStyle = TextStyle(color = onSurfaceColor, fontSize = 10.sp)
-
-            if (data.isEmpty()) {
-                val noDataStyle = TextStyle(color = onSurfaceColor, fontSize = 14.sp)
-                val measured = textMeasurer.measure("No data", noDataStyle)
+            if (!hasVisibleData) {
+                val noData = textMeasurer.measure("No data", noDataStyle)
                 drawText(
-                    textLayoutResult = measured,
+                    textLayoutResult = noData,
                     topLeft = Offset(
-                        (w - measured.size.width) / 2f,
-                        (h - measured.size.height) / 2f
+                        chartLeft + (chartW - noData.size.width) / 2f,
+                        chartTop + (chartH - noData.size.height) / 2f
                     )
                 )
-                val zeroText = textMeasurer.measure("0", labelStyle)
                 drawText(
-                    textLayoutResult = zeroText,
+                    textLayoutResult = zeroLabel,
                     topLeft = Offset(
-                        paddingLeft - zeroText.size.width - 6f,
-                        chartBottom - zeroText.size.height / 2f
+                        chartLeft - axisGap - zeroLabel.size.width,
+                        chartBottom - zeroLabel.size.height / 2f
                     )
                 )
                 return@Canvas
             }
 
-            // ===== 可见数据 + 两边延伸到窗口边界 =====
-            val visible = data.filter { it.timestamp >= startTime }.toMutableList()
-            if (visible.isEmpty()) return@Canvas
-
-            // 左边界平滑：包含窗口前最后一个点，使折线从左侧平滑滑入而非跳断
-            val beforeWindow = data.lastOrNull { it.timestamp < startTime }
-            if (beforeWindow != null) {
-                visible.add(0, beforeWindow)
-            }
-
-            // 把最后一个值延伸到当前时间，让折线始终到右边缘
-            val lastReal = visible.last()
-            if (lastReal.timestamp < now) {
-                visible.add(LuxDataPoint(now, lastReal.lux))
-            }
-
-            val dataMax = visible.maxOf { it.lux }
-            val displayMax = if (dataMax < 1f) 1f else dataMax * 1.1f
-            val displayMin = 0f
-            val luxRange = displayMax - displayMin
-
             fun mapX(timestamp: Long): Float {
-                return paddingLeft + ((timestamp - startTime).toFloat() / windowMs) * chartW
+                return chartLeft + ((timestamp - startTime).toFloat() / windowMs) * chartW
             }
 
             fun mapY(lux: Float): Float {
                 val clamped = lux.coerceAtLeast(0f)
-                return paddingTop + chartH - ((clamped - displayMin) / luxRange) * chartH
+                return chartTop + chartH - ((clamped - displayMin) / luxRange) * chartH
             }
 
             // ===== 填充 + 折线（裁剪到图表区域内）=====
             clipRect(
-                left = paddingLeft,
-                top = paddingTop,
+                left = chartLeft,
+                top = chartTop,
                 right = chartRight,
                 bottom = chartBottom
             ) {
-                // ===== 填充 =====
                 val fillPath = Path().apply {
                     moveTo(mapX(visible.first().timestamp), chartBottom)
-                    visible.forEach { p ->
-                        lineTo(mapX(p.timestamp), mapY(p.lux))
+                    visible.forEach { point ->
+                        lineTo(mapX(point.timestamp), mapY(point.lux))
                     }
                     lineTo(mapX(visible.last().timestamp), chartBottom)
                     close()
                 }
                 drawPath(fillPath, color = primaryContainerColor.copy(alpha = 0.5f))
 
-                // ===== 折线 =====
                 val linePath = Path().apply {
-                    visible.forEachIndexed { index, p ->
-                        val x = mapX(p.timestamp)
-                        val y = mapY(p.lux)
+                    visible.forEachIndexed { index, point ->
+                        val x = mapX(point.timestamp)
+                        val y = mapY(point.lux)
                         if (index == 0) moveTo(x, y) else lineTo(x, y)
                     }
                 }
@@ -194,39 +278,35 @@ fun LuxChart(
             }
 
             // ===== Y 轴标签 =====
-            for (i in 0..4) {
-                val luxVal = displayMax - (displayMax - displayMin) * i / 4f
-                val text = when {
-                    luxVal >= 10000 -> "%.0fk".format(luxVal / 1000f)
-                    luxVal >= 1000 -> "%.1fk".format(luxVal / 1000f)
-                    luxVal >= 100 -> "%.0f".format(luxVal)
-                    luxVal >= 10 -> "%.1f".format(luxVal)
-                    else -> "%.2f".format(luxVal)
-                }
-                val measured = textMeasurer.measure(text, labelStyle)
+            yLabels.forEachIndexed { index, measured ->
+                val y = chartTop + chartH * index / yIntervals.toFloat()
                 drawText(
                     textLayoutResult = measured,
                     topLeft = Offset(
-                        paddingLeft - measured.size.width - 6f,
-                        paddingTop + chartH * i / 4f - measured.size.height / 2f
+                        chartLeft - axisGap - measured.size.width,
+                        y - measured.size.height / 2f
                     )
                 )
             }
 
-            // ===== X 轴标签 =====
-            val xLabelCount = 6
-            for (i in 0..xLabelCount) {
-                val x = paddingLeft + chartW * i / xLabelCount.toFloat()
-                val t = startTime + windowMs * i / xLabelCount
-                val secAgo = ((now - t) / 1000).toInt()
-                val text = "${secAgo}s"
-                val measured = textMeasurer.measure(text, labelStyle)
-                val textX = (x - measured.size.width / 2f)
-                    .coerceIn(paddingLeft, chartRight - measured.size.width)
-                drawText(
-                    textLayoutResult = measured,
-                    topLeft = Offset(textX, chartBottom + 6f)
-                )
+            // ===== X 轴标签（放不下时自动减少刻度数，极端情况下省略）=====
+            val xIntervals = chooseXAxisIntervalCount(
+                chartWidth = chartW,
+                maxLabelWidth = maxCandidateXLabelWidth,
+                minGap = axisGap,
+                maxIntervals = maxXIntervals
+            )
+            if (xIntervals > 0) {
+                for (i in 0..xIntervals) {
+                    val x = chartLeft + chartW * i / xIntervals.toFloat()
+                    val measured = textMeasurer.measure(xLabelText(i, xIntervals), labelStyle)
+                    val textX = (x - measured.size.width / 2f)
+                        .coerceIn(chartLeft, chartRight - measured.size.width)
+                    drawText(
+                        textLayoutResult = measured,
+                        topLeft = Offset(textX, chartBottom + axisGap)
+                    )
+                }
             }
         }
     }
