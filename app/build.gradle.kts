@@ -9,7 +9,6 @@ android {
         }
     }
     namespace = "com.b84f2246.luxmeter"
-    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.b84f2246.luxmeter"
@@ -25,14 +24,12 @@ android {
 
     buildTypes {
         debug {
-            fun getGitHash(): String = runCatching {
-                ProcessBuilder("git", "rev-parse", "--short", "HEAD")
-                    .directory(rootDir)
-                    .start()
-                    .inputStream.bufferedReader().use { it.readText().trim() }
-            }.getOrDefault("unknown")
-
-            val gitHash = getGitHash()
+            val gitHash = runCatching {
+                providers.exec {
+                    commandLine("git", "rev-parse", "--short", "HEAD")
+                    workingDir(rootDir)
+                }.standardOutput.asText.get().trim()
+            }.getOrDefault("unknown").ifBlank { "unknown" }
             versionNameSuffix = "-$gitHash"
         }
         release {
@@ -55,6 +52,9 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+    compileSdk {
+        version = preview("37.1")
     }
 }
 
