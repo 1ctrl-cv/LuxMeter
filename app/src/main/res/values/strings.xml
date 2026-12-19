@@ -8,6 +8,9 @@
     <string name="avg_label">Avg</string>
     <string name="max_label">Max</string>
     <string name="lux_unit" translatable="false">lux</string>
+    <string name="sensor_unavailable">Light sensor unavailable</string>
+    <string name="waiting_for_reading">Waiting for reading…</string>
+    <string name="measurement_stopped_last_reading">Stopped · last reading</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
     <string name="clear">Clear</string>

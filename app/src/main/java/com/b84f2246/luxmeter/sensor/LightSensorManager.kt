@@ -6,31 +6,40 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 
-class LightSensorManager(context: Context) : SensorEventListener {
+class LightSensorManager(context: Context) : LightSensor, SensorEventListener {
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val lightSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
 
-    var onLuxChanged: ((Float) -> Unit)? = null
+    override val isAvailable: Boolean
+        get() = lightSensor != null
+
+    override var onLuxChanged: ((Float) -> Unit)? = null
     private var isRunning = false
 
-    fun start() {
-        lightSensor?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST)
+    override fun start(): Boolean {
+        if (isRunning) return true
+        val sensor = lightSensor ?: return false
+        val registered = sensorManager.registerListener(
+            this,
+            sensor,
+            SensorManager.SENSOR_DELAY_FASTEST
+        )
+        if (registered) {
             isRunning = true
         }
+        return registered
     }
 
-    fun stop() {
+    override fun stop() {
+        if (!isRunning) return
         sensorManager.unregisterListener(this)
         isRunning = false
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        event?.let {
-            if (it.sensor.type == Sensor.TYPE_LIGHT) {
-                onLuxChanged?.invoke(it.values[0])
-            }
+        if (isRunning && event?.sensor?.type == Sensor.TYPE_LIGHT) {
+            onLuxChanged?.invoke(event.values[0])
         }
     }
 

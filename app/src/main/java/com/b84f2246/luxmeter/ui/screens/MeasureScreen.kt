@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.b84f2246.luxmeter.R
 import com.b84f2246.luxmeter.ui.components.LuxChart
+import com.b84f2246.luxmeter.viewmodel.MeasurementState
 import com.b84f2246.luxmeter.viewmodel.LuxViewModel
 
 @Composable
@@ -36,8 +37,28 @@ fun MeasureScreen(viewModel: LuxViewModel) {
     val avgLux by viewModel.avgLux.collectAsState()
     val isRunning by viewModel.isRunning.collectAsState()
     val history by viewModel.history.collectAsState()
+    val measurementState by viewModel.measurementState.collectAsState()
     // 订阅 tick 让图表持续重绘
     val chartTick by viewModel.chartTick.collectAsState()
+
+    val showValues = measurementState == MeasurementState.MEASURING ||
+        measurementState == MeasurementState.STOPPED
+    fun displayValue(value: Float?): String =
+        if (showValues && value != null) "%.1f".format(value) else "--"
+
+    val currentText = displayValue(currentLux)
+    val statusText = when (measurementState) {
+        MeasurementState.SENSOR_UNAVAILABLE -> stringResource(R.string.sensor_unavailable)
+        MeasurementState.WAITING_FOR_READING -> stringResource(R.string.waiting_for_reading)
+        MeasurementState.STOPPED -> stringResource(R.string.measurement_stopped_last_reading)
+        MeasurementState.IDLE, MeasurementState.MEASURING -> ""
+    }
+    val statusColor = if (measurementState == MeasurementState.SENSOR_UNAVAILABLE) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val chartData = if (showValues) history else emptyList()
 
     Column(
         modifier = Modifier
@@ -59,7 +80,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "%.1f".format(currentLux),
+                text = currentText,
                 style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -69,15 +90,25 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            if (statusText.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = statusColor,
+                    textAlign = TextAlign.Center
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                StatItem(label = stringResource(R.string.min_label), value = "%.1f".format(minLux))
-                StatItem(label = stringResource(R.string.avg_label), value = "%.1f".format(avgLux))
-                StatItem(label = stringResource(R.string.max_label), value = "%.1f".format(maxLux))
+                StatItem(label = stringResource(R.string.min_label), value = displayValue(minLux))
+                StatItem(label = stringResource(R.string.avg_label), value = displayValue(avgLux))
+                StatItem(label = stringResource(R.string.max_label), value = displayValue(maxLux))
             }
         }
 
@@ -96,7 +127,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                     .padding(8.dp)
             ) {
                 LuxChart(
-                    data = history,
+                    data = chartData,
                     tick = chartTick,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -112,6 +143,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
         ) {
             Button(
                 onClick = { viewModel.toggleRunning() },
+                enabled = measurementState != MeasurementState.SENSOR_UNAVAILABLE,
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
@@ -121,6 +153,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
             }
             OutlinedButton(
                 onClick = { viewModel.clearData() },
+                enabled = measurementState != MeasurementState.SENSOR_UNAVAILABLE,
                 modifier = Modifier.weight(1f)
             ) {
                 Text(text = stringResource(R.string.clear))

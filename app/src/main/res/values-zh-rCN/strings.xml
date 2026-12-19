@@ -7,6 +7,9 @@
     <string name="min_label">最小</string>
     <string name="avg_label">平均</string>
     <string name="max_label">最大</string>
+    <string name="sensor_unavailable">光线传感器不可用</string>
+    <string name="waiting_for_reading">等待读数…</string>
+    <string name="measurement_stopped_last_reading">已停止 · 上次读数</string>
     <string name="start">开始</string>
     <string name="stop">停止</string>
     <string name="clear">清除</string>

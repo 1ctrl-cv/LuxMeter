@@ -61,7 +61,8 @@ fun LuxChart(
             val chartRight = w - paddingRight
 
             val windowMs = (60_000L / scale).toLong()
-            val now = System.currentTimeMillis()
+            // tick 在运行时由 ViewModel 驱动；停止后保留最后一次 tick，冻结时间轴。
+            val now = if (tick > 0L) tick else System.currentTimeMillis()
             val startTime = now - windowMs
 
             // ===== 横向网格 =====
@@ -108,7 +109,7 @@ fun LuxChart(
             // ===== 无数据 =====
             val labelStyle = TextStyle(color = onSurfaceColor, fontSize = 10.sp)
 
-            if (data.size < 2) {
+            if (data.isEmpty()) {
                 val noDataStyle = TextStyle(color = onSurfaceColor, fontSize = 14.sp)
                 val measured = textMeasurer.measure("No data", noDataStyle)
                 drawText(
