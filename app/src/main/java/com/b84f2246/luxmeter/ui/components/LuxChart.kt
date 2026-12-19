@@ -13,10 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -30,13 +32,15 @@ fun LuxChart(
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
-    val transformState = rememberTransformableState { zoomChange, _, _ ->
+    val transformState = rememberTransformableState { _, zoomChange, _, _ ->
         scale = (scale * zoomChange).coerceIn(0.1f, 10f)
     }
 
     val textMeasurer = rememberTextMeasurer()
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
     val primaryColor = MaterialTheme.colorScheme.primary
+    val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
+    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
 
     key(tick) {
         Canvas(
@@ -64,7 +68,7 @@ fun LuxChart(
             for (i in 0..4) {
                 val y = paddingTop + chartH * i / 4f
                 drawLine(
-                    color = onSurfaceColor.copy(alpha = 0.12f),
+                    color = outlineVariantColor,
                     start = Offset(paddingLeft, y),
                     end = Offset(chartRight, y),
                     strokeWidth = 1f
@@ -84,7 +88,7 @@ fun LuxChart(
                 val x = paddingLeft + ((gridTime - startTime).toFloat() / windowMs) * chartW
                 if (x in paddingLeft..chartRight) {
                     drawLine(
-                        color = onSurfaceColor.copy(alpha = 0.12f),
+                        color = outlineVariantColor,
                         start = Offset(x, paddingTop),
                         end = Offset(x, chartBottom),
                         strokeWidth = 1f
@@ -92,6 +96,14 @@ fun LuxChart(
                 }
                 gridTime += gridIntervalMs
             }
+
+            // ===== 图表边框 =====
+            drawRect(
+                color = outlineVariantColor,
+                topLeft = Offset(paddingLeft, paddingTop),
+                size = Size(chartW, chartH),
+                style = Stroke(width = 1f)
+            )
 
             // ===== 无数据 =====
             val labelStyle = TextStyle(color = onSurfaceColor, fontSize = 10.sp)
@@ -117,9 +129,15 @@ fun LuxChart(
                 return@Canvas
             }
 
-            // ===== 可见数据 + 延伸到 now =====
+            // ===== 可见数据 + 两边延伸到窗口边界 =====
             val visible = data.filter { it.timestamp >= startTime }.toMutableList()
             if (visible.isEmpty()) return@Canvas
+
+            // 左边界平滑：包含窗口前最后一个点，使折线从左侧平滑滑入而非跳断
+            val beforeWindow = data.lastOrNull { it.timestamp < startTime }
+            if (beforeWindow != null) {
+                visible.add(0, beforeWindow)
+            }
 
             // 把最后一个值延伸到当前时间，让折线始终到右边缘
             val lastReal = visible.last()
@@ -141,36 +159,38 @@ fun LuxChart(
                 return paddingTop + chartH - ((clamped - displayMin) / luxRange) * chartH
             }
 
-            // ===== 填充 =====
-            val fillPath = Path().apply {
-                moveTo(mapX(visible.first().timestamp), chartBottom)
-                visible.forEach { p ->
-                    lineTo(mapX(p.timestamp), mapY(p.lux))
+            // ===== 填充 + 折线（裁剪到图表区域内）=====
+            clipRect(
+                left = paddingLeft,
+                top = paddingTop,
+                right = chartRight,
+                bottom = chartBottom
+            ) {
+                // ===== 填充 =====
+                val fillPath = Path().apply {
+                    moveTo(mapX(visible.first().timestamp), chartBottom)
+                    visible.forEach { p ->
+                        lineTo(mapX(p.timestamp), mapY(p.lux))
+                    }
+                    lineTo(mapX(visible.last().timestamp), chartBottom)
+                    close()
                 }
-                lineTo(mapX(visible.last().timestamp), chartBottom)
-                close()
-            }
-            drawPath(fillPath, color = primaryColor.copy(alpha = 0.25f))
+                drawPath(fillPath, color = primaryContainerColor.copy(alpha = 0.5f))
 
-            // ===== 折线 =====
-            val linePath = Path().apply {
-                visible.forEachIndexed { index, p ->
-                    val x = mapX(p.timestamp)
-                    val y = mapY(p.lux)
-                    if (index == 0) moveTo(x, y) else lineTo(x, y)
+                // ===== 折线 =====
+                val linePath = Path().apply {
+                    visible.forEachIndexed { index, p ->
+                        val x = mapX(p.timestamp)
+                        val y = mapY(p.lux)
+                        if (index == 0) moveTo(x, y) else lineTo(x, y)
+                    }
                 }
+                drawPath(
+                    linePath,
+                    color = primaryColor,
+                    style = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
             }
-            drawPath(
-                linePath,
-                color = primaryColor,
-                style = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-
-            // ===== 当前值圆点（始终在右边缘）=====
-            val nowX = mapX(now)
-            val nowY = mapY(lastReal.lux)
-            drawCircle(color = primaryColor, radius = 5f, center = Offset(nowX, nowY))
-            drawCircle(color = primaryColor, radius = 2.5f, center = Offset(nowX, nowY))
 
             // ===== Y 轴标签 =====
             for (i in 0..4) {

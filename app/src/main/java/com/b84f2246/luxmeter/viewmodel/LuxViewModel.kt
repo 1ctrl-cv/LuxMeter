@@ -102,24 +102,22 @@ class LuxViewModel(application: Application) : AndroidViewModel(application) {
             _isRunning.value = true
             sensorManager.start()
             startTick()
-            // 若已有传感器读数，立即写入数据确保图表即刻刷新
-            if (hasReading) {
-                val calibrated = latestRawLux * multiplier + offset
-                val now = System.currentTimeMillis()
-                val newPoint = LuxDataPoint(now, calibrated)
-                val cutoff = now - 120_000L
-                val updated = (_history.value + newPoint).filter { it.timestamp >= cutoff }
-                _history.value = if (updated.size < 2) {
-                    listOf(LuxDataPoint(now - 1, calibrated), LuxDataPoint(now, calibrated))
-                } else {
-                    updated
-                }
-                _currentLux.value = calibrated
-                if (_history.value.isNotEmpty()) {
-                    _minLux.value = _history.value.minOf { it.lux }
-                    _maxLux.value = _history.value.maxOf { it.lux }
-                    _avgLux.value = _history.value.map { it.lux }.average().toFloat()
-                }
+            // 立即写入数据确保图表即刻刷新（Start 时立即有数据可绘）
+            val calibrated = latestRawLux * multiplier + offset
+            val now = System.currentTimeMillis()
+            val newPoint = LuxDataPoint(now, calibrated)
+            val cutoff = now - 120_000L
+            val updated = (_history.value + newPoint).filter { it.timestamp >= cutoff }
+            _history.value = if (updated.size < 2) {
+                listOf(LuxDataPoint(now - 1, calibrated), LuxDataPoint(now, calibrated))
+            } else {
+                updated
+            }
+            _currentLux.value = calibrated
+            if (_history.value.isNotEmpty()) {
+                _minLux.value = _history.value.minOf { it.lux }
+                _maxLux.value = _history.value.maxOf { it.lux }
+                _avgLux.value = _history.value.map { it.lux }.average().toFloat()
             }
         }
     }

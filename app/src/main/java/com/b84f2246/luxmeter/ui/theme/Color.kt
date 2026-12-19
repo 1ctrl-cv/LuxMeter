@@ -21,7 +21,3 @@ val DarkSurfaceVariant = Color(0xFF49454F)
 val BlackBackground = Color(0xFF000000)
 val BlackSurface = Color(0xFF0A0A0A)
 val BlackSurfaceVariant = Color(0xFF1A1A1A)
-
-val ChartLine = Color(0xFFFFA000)
-val ChartFill = Color(0x40FFA000)
-val ChartGrid = Color(0x30888888)

@@ -51,6 +51,7 @@ import com.b84f2246.luxmeter.ui.theme.LuxMeterTheme
 import com.b84f2246.luxmeter.viewmodel.LuxViewModel
 import com.b84f2246.luxmeter.viewmodel.SettingsViewModel
 import java.util.Locale
+import androidx.core.content.edit
 
 class MainActivity : ComponentActivity() {
 
@@ -228,7 +229,7 @@ private fun MainApp(
                         // 2. 同步写入 SharedPreferences
                         context.getSharedPreferences(
                             MainActivity.APP_PREFS, Context.MODE_PRIVATE
-                        ).edit().putString(MainActivity.KEY_LANGUAGE, language).apply()
+                        ).edit { putString(MainActivity.KEY_LANGUAGE, language) }
                         // 3. 切回首页，等导航动画播完再重建 Activity
                         settingsSubPage = SettingsSubPage.MAIN
                         selectedTab = 0

@@ -87,7 +87,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                 .fillMaxWidth()
                 .weight(1f),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
         ) {
             Box(

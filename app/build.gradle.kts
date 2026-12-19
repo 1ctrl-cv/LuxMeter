@@ -25,16 +25,12 @@ android {
 
     buildTypes {
         debug {
-            fun getGitHash(): String {
-                return try {
-                    val process = ProcessBuilder("git", "rev-parse", "--short", "HEAD")
-                        .directory(rootDir)
-                        .start()
-                    process.inputStream.bufferedReader().use { it.readText().trim() }
-                } catch (e: Exception) {
-                    "unknown"
-                }
-            }
+            fun getGitHash(): String = runCatching {
+                ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+                    .directory(rootDir)
+                    .start()
+                    .inputStream.bufferedReader().use { it.readText().trim() }
+            }.getOrDefault("unknown")
 
             val gitHash = getGitHash()
             versionNameSuffix = "-$gitHash"
