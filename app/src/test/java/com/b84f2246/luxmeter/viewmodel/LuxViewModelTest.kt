@@ -257,4 +257,86 @@ class LuxViewModelTest {
         assertNull(vm.maxLux.value)
         assertTrue(sensor.stopCalls > 0)
     }
+
+    @Test
+    fun calibrationChangeWhileMeasuring_recomputesCurrentHistoryAndStatsTogether() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, multiplier = 2f, offset = 10f)
+        vm.toggleRunning()
+        sensor.emit(100f)
+        sensor.emit(200f)
+        val timestampsBefore = vm.history.value.map { it.timestamp }
+        assertEquals(listOf(210f, 410f), vm.history.value.map { it.lux })
+
+        vm.updateCalibration(0.5f, -5f)
+
+        assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
+        assertEquals(95f, vm.currentLux.value!!, 0f)
+        assertEquals(listOf(45f, 95f), vm.history.value.map { it.lux })
+        assertEquals(timestampsBefore, vm.history.value.map { it.timestamp })
+        assertEquals(45f, vm.minLux.value!!, 0f)
+        assertEquals(70f, vm.avgLux.value!!, 0f)
+        assertEquals(95f, vm.maxLux.value!!, 0f)
+    }
+
+    @Test
+    fun calibrationChangeWhileStopped_updatesRetainedLastReadingToo() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, multiplier = 2f, offset = 10f)
+        vm.toggleRunning()
+        sensor.emit(100f)
+        vm.toggleRunning()
+        assertEquals(MeasurementState.STOPPED, vm.measurementState.value)
+
+        vm.updateCalibration(3f, 1f)
+
+        assertEquals(MeasurementState.STOPPED, vm.measurementState.value)
+        assertEquals(301f, vm.currentLux.value!!, 0f)
+        assertEquals(listOf(301f), vm.history.value.map { it.lux })
+        assertEquals(301f, vm.minLux.value!!, 0f)
+        assertEquals(301f, vm.avgLux.value!!, 0f)
+        assertEquals(301f, vm.maxLux.value!!, 0f)
+    }
+
+    @Test
+    fun calibrationChangeWhileWaitingAfterRestart_recomputesRetainedValuesForNextSample() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+        vm.toggleRunning()
+        sensor.emit(100f)
+        vm.toggleRunning()
+        vm.toggleRunning()
+        assertEquals(MeasurementState.WAITING_FOR_READING, vm.measurementState.value)
+
+        vm.updateCalibration(2f, 5f)
+        assertEquals(205f, vm.currentLux.value!!, 0f)
+        assertEquals(listOf(205f), vm.history.value.map { it.lux })
+
+        sensor.emit(50f)
+        assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
+        assertEquals(105f, vm.currentLux.value!!, 0f)
+        assertEquals(listOf(205f, 105f), vm.history.value.map { it.lux })
+        assertEquals(105f, vm.minLux.value!!, 0f)
+        assertEquals(205f, vm.maxLux.value!!, 0f)
+    }
+
+    @Test
+    fun calibrationChangeAfterClearedData_doesNotResurrectOldReadings() {
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor)
+        vm.toggleRunning()
+        sensor.emit(100f)
+        vm.toggleRunning()
+        vm.clearData()
+        assertEquals(MeasurementState.IDLE, vm.measurementState.value)
+
+        vm.updateCalibration(5f, 20f)
+
+        assertEquals(MeasurementState.IDLE, vm.measurementState.value)
+        assertNull(vm.currentLux.value)
+        assertNull(vm.minLux.value)
+        assertNull(vm.avgLux.value)
+        assertNull(vm.maxLux.value)
+        assertTrue(vm.history.value.isEmpty())
+    }
 }

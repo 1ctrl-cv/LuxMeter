@@ -16,6 +16,9 @@ import kotlin.time.Duration.Companion.milliseconds
 
 data class LuxDataPoint(val timestamp: Long, val lux: Float)
 
+/** 历史样本始终保存原始传感器值，显示值由当前校准参数实时换算。 */
+private data class RawLuxSample(val timestamp: Long, val rawLux: Float)
+
 enum class MeasurementState {
     /** 设备没有可用的光线传感器，或注册监听失败 */
     SENSOR_UNAVAILABLE,
@@ -66,6 +69,7 @@ class LuxViewModel @JvmOverloads constructor(
 
     private var multiplier = 1.0f
     private var offset = 0.0f
+    private var rawHistory: List<RawLuxSample> = emptyList()
     private var latestRawLux = 0f
 
     /** 本次「开始」之后是否已经收到过真实样本（停止后重置） */
@@ -77,27 +81,39 @@ class LuxViewModel @JvmOverloads constructor(
             if (_isRunning.value) {
                 latestRawLux = rawLux
                 hasFreshReading = true
-                recordPoint()
+                recordSample(rawLux)
                 _measurementState.value = MeasurementState.MEASURING
             }
         }
     }
 
-    private fun recordPoint() {
-        val calibrated = latestRawLux * multiplier + offset
-        val now = System.currentTimeMillis()
-        _currentLux.value = calibrated
+    private fun calibrate(rawLux: Float): Float = rawLux * multiplier + offset
 
-        val newPoint = LuxDataPoint(now, calibrated)
-        val cutoff = now - 120_000L
-        val updated = (_history.value + newPoint).filter { it.timestamp >= cutoff }
-        _history.value = updated
-
-        if (updated.isNotEmpty()) {
-            _minLux.value = updated.minOf { it.lux }
-            _maxLux.value = updated.maxOf { it.lux }
-            _avgLux.value = updated.map { it.lux }.average().toFloat()
+    /** 根据原始历史和最新校准参数，一次性重算所有对外展示的值。 */
+    private fun publishDerivedValues() {
+        val calibratedHistory = rawHistory.map { sample ->
+            LuxDataPoint(sample.timestamp, calibrate(sample.rawLux))
         }
+        _history.value = calibratedHistory
+        _currentLux.value = calibratedHistory.lastOrNull()?.lux
+
+        if (calibratedHistory.isEmpty()) {
+            _minLux.value = null
+            _maxLux.value = null
+            _avgLux.value = null
+        } else {
+            _minLux.value = calibratedHistory.minOf { it.lux }
+            _maxLux.value = calibratedHistory.maxOf { it.lux }
+            _avgLux.value = calibratedHistory.map { it.lux }.average().toFloat()
+        }
+    }
+
+    private fun recordSample(rawLux: Float) {
+        val now = System.currentTimeMillis()
+        val cutoff = now - 120_000L
+        rawHistory = (rawHistory + RawLuxSample(now, rawLux))
+            .filter { it.timestamp >= cutoff }
+        publishDerivedValues()
     }
 
     private fun startTick() {
@@ -118,6 +134,9 @@ class LuxViewModel @JvmOverloads constructor(
     fun updateCalibration(multi: Float, off: Float) {
         multiplier = multi
         offset = off
+        if (rawHistory.isNotEmpty()) {
+            publishDerivedValues()
+        }
     }
 
     private fun startMeasurement() {
@@ -166,23 +185,16 @@ class LuxViewModel @JvmOverloads constructor(
     fun clearData() {
         if (_isRunning.value && hasFreshReading) {
             // 清除历史，但当前值本身是刚收到的真实读数，用它作为新起点。
-            val calibrated = latestRawLux * multiplier + offset
             val now = System.currentTimeMillis()
-            _history.value = listOf(
-                LuxDataPoint(now - 1, calibrated),
-                LuxDataPoint(now, calibrated)
+            rawHistory = listOf(
+                RawLuxSample(now - 1, latestRawLux),
+                RawLuxSample(now, latestRawLux)
             )
-            _currentLux.value = calibrated
-            _minLux.value = calibrated
-            _maxLux.value = calibrated
-            _avgLux.value = calibrated
+            publishDerivedValues()
             _measurementState.value = MeasurementState.MEASURING
         } else {
-            _history.value = emptyList()
-            _currentLux.value = null
-            _minLux.value = null
-            _maxLux.value = null
-            _avgLux.value = null
+            rawHistory = emptyList()
+            publishDerivedValues()
             _measurementState.value = when {
                 _isRunning.value -> MeasurementState.WAITING_FOR_READING
                 sensor.isAvailable -> MeasurementState.IDLE
