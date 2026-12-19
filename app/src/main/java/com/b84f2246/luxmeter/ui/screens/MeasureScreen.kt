@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -24,6 +25,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.b84f2246.luxmeter.R
 import com.b84f2246.luxmeter.ui.components.LuxChart
 import com.b84f2246.luxmeter.viewmodel.MeasurementState
@@ -40,6 +44,26 @@ fun MeasureScreen(viewModel: LuxViewModel) {
     val measurementState by viewModel.measurementState.collectAsState()
     // 订阅 tick 让图表持续重绘
     val chartTick by viewModel.chartTick.collectAsState()
+
+    // 仅当测量页处于前台且可见时刷新图表；退后台或切走时保留采样。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.setChartVisible(true)
+                Lifecycle.Event.ON_STOP -> viewModel.setChartVisible(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        viewModel.setChartVisible(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        )
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.setChartVisible(false)
+        }
+    }
 
     val showValues = measurementState == MeasurementState.MEASURING ||
         measurementState == MeasurementState.STOPPED

@@ -33,8 +33,9 @@ class LuxViewModelTest {
     private fun createViewModel(
         sensor: FakeLightSensor = FakeLightSensor(),
         multiplier: Float = 1f,
-        offset: Float = 0f
-    ): LuxViewModel = LuxViewModel(Application(), sensor).apply {
+        offset: Float = 0f,
+        clock: () -> Long = { System.currentTimeMillis() }
+    ): LuxViewModel = LuxViewModel(Application(), sensor, clock).apply {
         updateCalibration(multiplier, offset)
     }
 
@@ -338,5 +339,94 @@ class LuxViewModelTest {
         assertNull(vm.avgLux.value)
         assertNull(vm.maxLux.value)
         assertTrue(vm.history.value.isEmpty())
+    }
+
+    @Test
+    fun chartTicker_runsOnlyWhileChartIsVisibleAndMeasurementIsRunning() {
+        var now = 1_000L
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, clock = { now })
+
+        vm.toggleRunning()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(0L, vm.chartTick.value)
+
+        vm.setChartVisible(true)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1_000L, vm.chartTick.value)
+
+        now = 1_016L
+        dispatcher.scheduler.advanceTimeBy(16)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1_016L, vm.chartTick.value)
+
+        vm.setChartVisible(false)
+        now = 5_000L
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1_016L, vm.chartTick.value)
+
+        vm.setChartVisible(true)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(5_000L, vm.chartTick.value)
+
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun samplesKeepRecordingWhileChartHidden_andCatchUpWhenVisibleAgain() {
+        var now = 1_000L
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, clock = { now })
+        vm.setChartVisible(true)
+        vm.toggleRunning()
+        dispatcher.scheduler.runCurrent()
+        sensor.emit(100f)
+
+        vm.setChartVisible(false)
+        val frozenTick = vm.chartTick.value
+        now = 2_000L
+        sensor.emit(200f)
+        now = 3_000L
+        sensor.emit(300f)
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        dispatcher.scheduler.runCurrent()
+
+        // 图表没有刷新，但测量状态、当前值和历史仍在后台持续更新。
+        assertEquals(frozenTick, vm.chartTick.value)
+        assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
+        assertEquals(300f, vm.currentLux.value!!, 0f)
+        assertEquals(listOf(100f, 200f, 300f), vm.history.value.map { it.lux })
+        assertEquals(100f, vm.minLux.value!!, 0f)
+        assertEquals(200f, vm.avgLux.value!!, 0f)
+        assertEquals(300f, vm.maxLux.value!!, 0f)
+
+        now = 4_000L
+        vm.setChartVisible(true)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(4_000L, vm.chartTick.value)
+        assertEquals(listOf(100f, 200f, 300f), vm.history.value.map { it.lux })
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun stoppingMeasurement_stopsTickerEvenIfChartStaysVisible() {
+        var now = 1_000L
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, clock = { now })
+        vm.setChartVisible(true)
+        vm.toggleRunning()
+        dispatcher.scheduler.runCurrent()
+
+        vm.toggleRunning()
+        now = 9_000L
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(MeasurementState.IDLE, vm.measurementState.value)
+        assertEquals(1_000L, vm.chartTick.value)
+        assertEquals(1, sensor.stopCalls)
+        assertFalse(sensor.isRegistered)
     }
 }

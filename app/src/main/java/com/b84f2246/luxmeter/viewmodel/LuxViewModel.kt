@@ -38,7 +38,8 @@ enum class MeasurementState {
 
 class LuxViewModel @JvmOverloads constructor(
     application: Application,
-    private val sensor: LightSensor = LightSensorManager(application)
+    private val sensor: LightSensor = LightSensorManager(application),
+    private val clock: () -> Long = { System.currentTimeMillis() }
 ) : AndroidViewModel(application) {
 
     private val _currentLux = MutableStateFlow<Float?>(null)
@@ -74,6 +75,7 @@ class LuxViewModel @JvmOverloads constructor(
 
     /** 本次「开始」之后是否已经收到过真实样本（停止后重置） */
     private var hasFreshReading = false
+    private var chartVisible = false
     private var tickJob: Job? = null
 
     init {
@@ -109,7 +111,7 @@ class LuxViewModel @JvmOverloads constructor(
     }
 
     private fun recordSample(rawLux: Float) {
-        val now = System.currentTimeMillis()
+        val now = clock()
         val cutoff = now - 120_000L
         rawHistory = (rawHistory + RawLuxSample(now, rawLux))
             .filter { it.timestamp >= cutoff }
@@ -120,7 +122,7 @@ class LuxViewModel @JvmOverloads constructor(
         tickJob?.cancel()
         tickJob = viewModelScope.launch {
             while (isActive) {
-                _chartTick.value = System.currentTimeMillis()
+                _chartTick.value = clock()
                 delay(16L.milliseconds)
             }
         }
@@ -129,6 +131,20 @@ class LuxViewModel @JvmOverloads constructor(
     private fun stopTick() {
         tickJob?.cancel()
         tickJob = null
+    }
+
+    /**
+     * 只有图表真正可见时才驱动 16ms 刷新。不可见时仅停止绘图用的 ticker，
+     * 传感器监听和样本记录完全不受影响。
+     */
+    fun setChartVisible(visible: Boolean) {
+        if (chartVisible == visible) return
+        chartVisible = visible
+        if (visible && _isRunning.value) {
+            startTick()
+        } else {
+            stopTick()
+        }
     }
 
     fun updateCalibration(multi: Float, off: Float) {
@@ -157,7 +173,9 @@ class LuxViewModel @JvmOverloads constructor(
         hasFreshReading = false
         // 不写入任何占位样本；在首个真实样本到来前，历史、统计和当前值保持原样或为空。
         _measurementState.value = MeasurementState.WAITING_FOR_READING
-        startTick()
+        if (chartVisible) {
+            startTick()
+        }
     }
 
     private fun stopMeasurement() {
@@ -166,7 +184,7 @@ class LuxViewModel @JvmOverloads constructor(
         stopTick()
         hasFreshReading = false
         // 冻结图表时间轴，避免停止后把最后一次读数继续向右延伸。
-        _chartTick.value = System.currentTimeMillis()
+        _chartTick.value = clock()
         _measurementState.value = if (_currentLux.value != null || _history.value.isNotEmpty()) {
             MeasurementState.STOPPED
         } else {
@@ -185,7 +203,7 @@ class LuxViewModel @JvmOverloads constructor(
     fun clearData() {
         if (_isRunning.value && hasFreshReading) {
             // 清除历史，但当前值本身是刚收到的真实读数，用它作为新起点。
-            val now = System.currentTimeMillis()
+            val now = clock()
             rawHistory = listOf(
                 RawLuxSample(now - 1, latestRawLux),
                 RawLuxSample(now, latestRawLux)
