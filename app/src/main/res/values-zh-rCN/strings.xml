@@ -31,6 +31,7 @@
     <string name="about">关于</string>
     <string name="theme">主题</string>
     <string name="dynamic_color">动态颜色</string>
+    <string name="monet_color_desc">使用莫奈取色</string>
     <string name="language">语言</string>
     <string name="light">明亮</string>
     <string name="dark">深色</string>

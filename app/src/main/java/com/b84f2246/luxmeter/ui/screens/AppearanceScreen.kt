@@ -152,6 +152,7 @@ fun AppearanceScreen(
             // 动态颜色开关
             SettingsItem(
                 title = stringResource(R.string.dynamic_color),
+                subtitle = stringResource(R.string.monet_color_desc),
                 trailing = {
                     Switch(
                         checked = dynamicColor,
