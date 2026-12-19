@@ -10,7 +10,7 @@
     <string name="sensor_unavailable">光线传感器不可用</string>
     <string name="waiting_for_reading">等待读数…</string>
     <string name="stats_range_follows_chart">统计范围：最近 %1$d 秒</string>
-    <string name="reset_chart_zoom">重置缩放为 %1$d 秒</string>
+    <string name="reset_chart_zoom">重置缩放</string>
     <string name="chart_description_no_data">光照历史图表：暂无数据。</string>
     <string name="chart_description_waiting">光照历史图表：等待读数。</string>
     <string name="chart_description_unavailable">光照历史图表：光线传感器不可用。</string>
