@@ -23,8 +23,7 @@ fun LuxMeterTheme(
 
     val colorScheme = when {
         useDark && amoled && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            // 保留系统动态强调色，但 AMOLED 的所有表面/容器强制纯黑。
-            dynamicDarkColorScheme(LocalContext.current).withPureBlackSurfaces()
+            dynamicDarkColorScheme(LocalContext.current).withPureBlackBackground()
         }
         useDark && amoled -> AmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {

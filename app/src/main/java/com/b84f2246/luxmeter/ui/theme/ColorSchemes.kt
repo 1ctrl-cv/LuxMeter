@@ -107,21 +107,6 @@ internal val DarkColorScheme = darkColorScheme(
     onTertiaryFixedVariant = DarkOnTertiaryFixedVariant
 )
 
-/**
- * AMOLED 模式把所有表面与表面容器压到纯黑；强调色、文字色、描边等保持原方案。
- * 动态取色的深色方案也复用这一处理，这样动态强调色不会带回深灰卡片。
- */
-internal fun ColorScheme.withPureBlackSurfaces(): ColorScheme = copy(
-    background = Color.Black,
-    surface = Color.Black,
-    surfaceVariant = Color.Black,
-    surfaceDim = Color.Black,
-    surfaceBright = Color.Black,
-    surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color.Black,
-    surfaceContainer = Color.Black,
-    surfaceContainerHigh = Color.Black,
-    surfaceContainerHighest = Color.Black
-)
+internal fun ColorScheme.withPureBlackBackground(): ColorScheme = copy(background = Color.Black)
 
-internal val AmoledColorScheme = DarkColorScheme.withPureBlackSurfaces()
+internal val AmoledColorScheme = DarkColorScheme.withPureBlackBackground()

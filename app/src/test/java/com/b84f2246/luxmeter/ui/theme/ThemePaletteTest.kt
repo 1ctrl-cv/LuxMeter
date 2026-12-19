@@ -1,6 +1,5 @@
 package com.b84f2246.luxmeter.ui.theme
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
@@ -33,17 +32,20 @@ class ThemePaletteTest {
     }
 
     @Test
-    fun everySurfaceRoleInAmoledSchemeIsPureBlack() {
+    fun amoledOnlyBackgroundIsPureBlack_otherSurfacesKeepDarkPalette() {
         assertEquals(Color.Black, AmoledColorScheme.background)
-        assertEquals(Color.Black, AmoledColorScheme.surface)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceVariant)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceDim)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceBright)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceContainerLowest)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceContainerLow)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceContainer)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceContainerHigh)
-        assertEquals(Color.Black, AmoledColorScheme.surfaceContainerHighest)
+        assertEquals(DarkColorScheme.surface, AmoledColorScheme.surface)
+        assertEquals(DarkColorScheme.surfaceVariant, AmoledColorScheme.surfaceVariant)
+        assertEquals(DarkColorScheme.surfaceDim, AmoledColorScheme.surfaceDim)
+        assertEquals(DarkColorScheme.surfaceBright, AmoledColorScheme.surfaceBright)
+        assertEquals(DarkColorScheme.surfaceContainerLowest, AmoledColorScheme.surfaceContainerLowest)
+        assertEquals(DarkColorScheme.surfaceContainerLow, AmoledColorScheme.surfaceContainerLow)
+        assertEquals(DarkColorScheme.surfaceContainer, AmoledColorScheme.surfaceContainer)
+        assertEquals(DarkColorScheme.surfaceContainerHigh, AmoledColorScheme.surfaceContainerHigh)
+        assertEquals(DarkColorScheme.surfaceContainerHighest, AmoledColorScheme.surfaceContainerHighest)
+        assertNotEquals(Color.Black, AmoledColorScheme.surface)
+        assertNotEquals(Color.Black, AmoledColorScheme.surfaceContainerLow)
+        assertNotEquals(Color.Black, AmoledColorScheme.surfaceContainer)
     }
 
     @Test
@@ -57,20 +59,24 @@ class ThemePaletteTest {
     }
 
     @Test
-    fun pureBlackSurfacesAppliedToDynamicScheme_keepsDynamicAccentsAndText() {
+    fun pureBlackBackgroundAppliedToDynamicScheme_keepsAllOtherColors() {
         val dynamicLike = darkColorScheme(
             primary = Color(0xFF00AACC),
             secondary = Color(0xFF88CC44),
             onSurface = Color(0xFFE0F0FF),
+            surface = Color(0xFF151B20),
             surfaceContainerLow = Color(0xFF202830)
         )
 
-        val result = dynamicLike.withPureBlackSurfaces()
+        val result = dynamicLike.withPureBlackBackground()
 
+        assertEquals(Color.Black, result.background)
         assertEquals(dynamicLike.primary, result.primary)
         assertEquals(dynamicLike.secondary, result.secondary)
         assertEquals(dynamicLike.onSurface, result.onSurface)
-        assertBlackSurfaces(result)
+        assertEquals(dynamicLike.surface, result.surface)
+        assertEquals(dynamicLike.surfaceContainerLow, result.surfaceContainerLow)
+        assertEquals(dynamicLike.surfaceContainer, result.surfaceContainer)
     }
 
     @Test
@@ -94,21 +100,6 @@ class ThemePaletteTest {
             val ratio = contrastRatio(pair.first, pair.second)
             assertTrue("$label contrast $ratio should be >= 4.5", ratio >= 4.5)
         }
-    }
-
-    private fun assertBlackSurfaces(scheme: ColorScheme) {
-        listOf(
-            scheme.background,
-            scheme.surface,
-            scheme.surfaceVariant,
-            scheme.surfaceDim,
-            scheme.surfaceBright,
-            scheme.surfaceContainerLowest,
-            scheme.surfaceContainerLow,
-            scheme.surfaceContainer,
-            scheme.surfaceContainerHigh,
-            scheme.surfaceContainerHighest
-        ).forEach { assertEquals(Color.Black, it) }
     }
 
     private fun contrastRatio(a: Color, b: Color): Double {
