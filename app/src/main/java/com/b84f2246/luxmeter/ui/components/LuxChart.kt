@@ -6,11 +6,7 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -30,11 +26,12 @@ import com.b84f2246.luxmeter.viewmodel.LuxDataPoint
 fun LuxChart(
     data: List<LuxDataPoint>,
     tick: Long,
+    windowSeconds: Int,
+    onZoom: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
     val transformState = rememberTransformableState { _, zoomChange, _, _ ->
-        scale = (scale * zoomChange).coerceIn(0.1f, 10f)
+        onZoom(zoomChange)
     }
 
     val textMeasurer = rememberTextMeasurer()
@@ -58,21 +55,21 @@ fun LuxChart(
             val labelStyle = TextStyle(color = onSurfaceColor, fontSize = 10.sp)
             val noDataStyle = TextStyle(color = onSurfaceColor, fontSize = 14.sp)
 
-            val windowMs = (60_000L / scale).toLong()
+            val windowMs = windowSeconds.coerceAtLeast(1) * 1000L
             // tick 在运行时由 ViewModel 驱动；停止后保留最后一次 tick，冻结时间轴。
             val now = if (tick > 0L) tick else System.currentTimeMillis()
             val startTime = now - windowMs
 
             // ===== 准备可见数据与量程 =====
             val visible = data.filter { it.timestamp >= startTime }.toMutableList()
+            // 窗口前最后一条读数仍保持有效，可能一直保持到窗口内甚至贯穿整个窗口；
+            // 先把它加入，恒定光照下即使窗口内没有新事件也能画出水平线并参与统计。
+            val beforeWindow = data.lastOrNull { it.timestamp < startTime }
+            if (beforeWindow != null) {
+                visible.add(0, beforeWindow)
+            }
             val hasVisibleData = visible.isNotEmpty()
             if (hasVisibleData) {
-                // 左边界平滑：包含窗口前最后一个点，使折线从左侧平滑滑入而非跳断
-                val beforeWindow = data.lastOrNull { it.timestamp < startTime }
-                if (beforeWindow != null) {
-                    visible.add(0, beforeWindow)
-                }
-
                 // 把最后一个值延伸到当前时间，让折线始终到右边缘
                 val lastReal = visible.last()
                 if (lastReal.timestamp < now) {

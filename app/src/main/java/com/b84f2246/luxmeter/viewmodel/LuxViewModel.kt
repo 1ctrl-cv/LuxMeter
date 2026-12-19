@@ -13,12 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.milliseconds
 
 data class LuxDataPoint(val timestamp: Long, val lux: Float)
-
-/** 历史样本始终保存原始传感器值，显示值由当前校准参数实时换算。 */
-private data class RawLuxSample(val timestamp: Long, val rawLux: Float)
 
 enum class MeasurementState {
     /** 设备没有可用的光线传感器，或注册监听失败 */
@@ -42,6 +40,13 @@ class LuxViewModel @JvmOverloads constructor(
     private val sensor: LightSensor = LightSensorManager(application),
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) : AndroidViewModel(application) {
+
+    companion object {
+        const val DEFAULT_WINDOW_SECONDS = 60
+        const val MIN_WINDOW_SECONDS = 6
+        const val MAX_WINDOW_SECONDS = 600
+        private const val WINDOW_STATS_REFRESH_MS = 200L
+    }
 
     private val _currentLux = MutableStateFlow<Float?>(null)
     val currentLux: StateFlow<Float?> = _currentLux.asStateFlow()
@@ -69,6 +74,10 @@ class LuxViewModel @JvmOverloads constructor(
     private val _chartTick = MutableStateFlow(0L)
     val chartTick: StateFlow<Long> = _chartTick.asStateFlow()
 
+    /** 图表可见时间窗口。统计窗口始终与它相同，变化时两者一起更新。 */
+    private val _chartWindowSeconds = MutableStateFlow(DEFAULT_WINDOW_SECONDS)
+    val chartWindowSeconds: StateFlow<Int> = _chartWindowSeconds.asStateFlow()
+
     private var multiplier = 1.0f
     private var offset = 0.0f
     private var samplingRate = SamplingRate.DEFAULT
@@ -79,6 +88,7 @@ class LuxViewModel @JvmOverloads constructor(
     private var hasFreshReading = false
     private var chartVisible = false
     private var tickJob: Job? = null
+    private var lastWindowStatsAt = Long.MIN_VALUE
 
     init {
         sensor.onLuxChanged = { rawLux ->
@@ -93,38 +103,74 @@ class LuxViewModel @JvmOverloads constructor(
 
     private fun calibrate(rawLux: Float): Float = rawLux * multiplier + offset
 
-    /** 根据原始历史和最新校准参数，一次性重算所有对外展示的值。 */
-    private fun publishDerivedValues() {
+    /** 运行中统计到当前时刻；停止后冻结在停下的时刻，不随现实时间继续缩水。 */
+    private fun statsReferenceTime(): Long {
+        if (_isRunning.value) return clock()
+        val frozenTick = _chartTick.value
+        return if (frozenTick > 0L) frozenTick else clock()
+    }
+
+    /**
+     * 根据原始历史、最新校准参数和当前图表窗口，重算所有对外展示的值。
+     * 当前值始终是最后一条真实读数；历史映射保留更长时间供缩放到 10 分钟。
+     */
+    private fun publishDerivedValues(referenceNow: Long) {
         val calibratedHistory = rawHistory.map { sample ->
             LuxDataPoint(sample.timestamp, calibrate(sample.rawLux))
         }
         _history.value = calibratedHistory
         _currentLux.value = calibratedHistory.lastOrNull()?.lux
+        recomputeWindowStats(referenceNow)
+    }
 
-        if (calibratedHistory.isEmpty()) {
+    private fun recomputeWindowStats(referenceNow: Long) {
+        if (rawHistory.isEmpty()) {
             _minLux.value = null
             _maxLux.value = null
             _avgLux.value = null
-        } else {
-            _minLux.value = calibratedHistory.minOf { it.lux }
-            _maxLux.value = calibratedHistory.maxOf { it.lux }
-            _avgLux.value = calibratedHistory.map { it.lux }.average().toFloat()
+            lastWindowStatsAt = Long.MIN_VALUE
+            return
+        }
+        val windowMs = _chartWindowSeconds.value * 1000L
+        val stats = calculateWindowStatistics(
+            samples = rawHistory,
+            windowStartMs = referenceNow - windowMs,
+            windowEndMs = referenceNow,
+            calibrate = ::calibrate
+        )
+        _minLux.value = stats?.minLux
+        _maxLux.value = stats?.maxLux
+        _avgLux.value = stats?.averageLux
+        lastWindowStatsAt = referenceNow
+    }
+
+    /** 无新样本时窗口仍在滑动，按较低频率刷新统计，避免每帧遍历历史。 */
+    private fun refreshWindowStatsIfDue(now: Long) {
+        if (rawHistory.isEmpty()) return
+        if (
+            lastWindowStatsAt == Long.MIN_VALUE ||
+            now < lastWindowStatsAt ||
+            now - lastWindowStatsAt >= WINDOW_STATS_REFRESH_MS
+        ) {
+            recomputeWindowStats(now)
         }
     }
 
     private fun recordSample(rawLux: Float) {
         val now = clock()
-        val cutoff = now - 120_000L
+        val cutoff = now - MAX_WINDOW_SECONDS * 1000L
         rawHistory = (rawHistory + RawLuxSample(now, rawLux))
             .filter { it.timestamp >= cutoff }
-        publishDerivedValues()
+        publishDerivedValues(referenceNow = now)
     }
 
     private fun startTick() {
         tickJob?.cancel()
         tickJob = viewModelScope.launch {
             while (isActive) {
-                _chartTick.value = clock()
+                val now = clock()
+                _chartTick.value = now
+                refreshWindowStatsIfDue(now)
                 delay(16L.milliseconds)
             }
         }
@@ -149,11 +195,29 @@ class LuxViewModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * 双指缩放：缩小时间窗口（放大曲线）或扩大时间窗口。
+     * 统计与图表共用 [_chartWindowSeconds]，因此变化后立即按同一窗口重算统计。
+     */
+    fun zoomChart(zoomChange: Float) {
+        if (!zoomChange.isFinite() || zoomChange <= 0f) return
+        val currentSeconds = _chartWindowSeconds.value
+        val nextSeconds = (currentSeconds.toDouble() / zoomChange.toDouble())
+            .roundToLong()
+            .coerceIn(MIN_WINDOW_SECONDS.toLong(), MAX_WINDOW_SECONDS.toLong())
+            .toInt()
+        if (nextSeconds == currentSeconds) return
+        _chartWindowSeconds.value = nextSeconds
+        if (rawHistory.isNotEmpty()) {
+            recomputeWindowStats(statsReferenceTime())
+        }
+    }
+
     fun updateCalibration(multi: Float, off: Float) {
         multiplier = multi
         offset = off
         if (rawHistory.isNotEmpty()) {
-            publishDerivedValues()
+            publishDerivedValues(referenceNow = statsReferenceTime())
         }
     }
 
@@ -195,9 +259,13 @@ class LuxViewModel @JvmOverloads constructor(
             return
         }
 
+        // 每次「开始」都是新会话：清空上一轮保留的结果，等待首个真实样本。
+        val now = clock()
         _isRunning.value = true
         hasFreshReading = false
-        // 不写入任何占位样本；在首个真实样本到来前，历史、统计和当前值保持原样或为空。
+        rawHistory = emptyList()
+        _chartTick.value = now
+        publishDerivedValues(referenceNow = now)
         _measurementState.value = MeasurementState.WAITING_FOR_READING
         if (chartVisible) {
             startTick()
@@ -209,9 +277,11 @@ class LuxViewModel @JvmOverloads constructor(
         sensor.stop()
         stopTick()
         hasFreshReading = false
-        // 冻结图表时间轴，避免停止后把最后一次读数继续向右延伸。
-        _chartTick.value = clock()
-        _measurementState.value = if (_currentLux.value != null || _history.value.isNotEmpty()) {
+        // 冻结图表与统计的时间轴，避免停止后把最后一次读数继续向右延伸。
+        val now = clock()
+        _chartTick.value = now
+        recomputeWindowStats(now)
+        _measurementState.value = if (rawHistory.isNotEmpty()) {
             MeasurementState.STOPPED
         } else {
             MeasurementState.IDLE
@@ -234,11 +304,11 @@ class LuxViewModel @JvmOverloads constructor(
                 RawLuxSample(now - 1, latestRawLux),
                 RawLuxSample(now, latestRawLux)
             )
-            publishDerivedValues()
+            publishDerivedValues(referenceNow = now)
             _measurementState.value = MeasurementState.MEASURING
         } else {
             rawHistory = emptyList()
-            publishDerivedValues()
+            publishDerivedValues(referenceNow = statsReferenceTime())
             _measurementState.value = when {
                 _isRunning.value -> MeasurementState.WAITING_FOR_READING
                 sensor.isAvailable -> MeasurementState.IDLE

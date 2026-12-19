@@ -42,6 +42,7 @@ fun MeasureScreen(viewModel: LuxViewModel) {
     val isRunning by viewModel.isRunning.collectAsState()
     val history by viewModel.history.collectAsState()
     val measurementState by viewModel.measurementState.collectAsState()
+    val chartWindowSeconds by viewModel.chartWindowSeconds.collectAsState()
     // 订阅 tick 让图表持续重绘
     val chartTick by viewModel.chartTick.collectAsState()
 
@@ -134,6 +135,15 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                 StatItem(label = stringResource(R.string.avg_label), value = displayValue(avgLux))
                 StatItem(label = stringResource(R.string.max_label), value = displayValue(maxLux))
             }
+            if (showValues) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.stats_range_follows_chart, chartWindowSeconds),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
 
         // 下半部分：图表
@@ -153,6 +163,8 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                 LuxChart(
                     data = chartData,
                     tick = chartTick,
+                    windowSeconds = chartWindowSeconds,
+                    onZoom = viewModel::zoomChart,
                     modifier = Modifier.fillMaxSize()
                 )
             }

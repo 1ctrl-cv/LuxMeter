@@ -118,12 +118,15 @@ class LuxViewModelTest {
 
     @Test
     fun samples_updateCurrentHistoryAndStats() {
+        var now = 1_000_000L
         val sensor = FakeLightSensor()
-        val vm = createViewModel(sensor)
+        val vm = createViewModel(sensor, clock = { now })
         vm.toggleRunning()
 
         sensor.emit(100f)
+        now += 1_000L
         sensor.emit(300f)
+        now += 1_000L
         sensor.emit(200f)
 
         assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
@@ -176,7 +179,7 @@ class LuxViewModelTest {
     }
 
     @Test
-    fun restart_waitsForFreshReadingAndDoesNotReuseStaleRawValue() {
+    fun restart_clearsPreviousSessionAndWaitsForFreshReading() {
         val sensor = FakeLightSensor()
         val vm = createViewModel(sensor)
         vm.toggleRunning()
@@ -188,15 +191,19 @@ class LuxViewModelTest {
 
         assertEquals(MeasurementState.WAITING_FOR_READING, vm.measurementState.value)
         assertTrue(vm.isRunning.value)
-        assertEquals(retainedHistory, vm.history.value)
-        assertEquals(80f, vm.currentLux.value!!, 0f)
+        assertEquals(1, retainedHistory.size)
+        assertTrue(vm.history.value.isEmpty())
+        assertNull(vm.currentLux.value)
+        assertNull(vm.minLux.value)
+        assertNull(vm.avgLux.value)
+        assertNull(vm.maxLux.value)
 
         sensor.emit(42f)
 
         assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
         assertEquals(42f, vm.currentLux.value!!, 0f)
-        assertEquals(2, vm.history.value.size)
-        assertEquals(42f, vm.history.value.last().lux, 0f)
+        assertEquals(1, vm.history.value.size)
+        assertEquals(42f, vm.history.value.single().lux, 0f)
     }
 
     @Test
@@ -262,14 +269,17 @@ class LuxViewModelTest {
 
     @Test
     fun calibrationChangeWhileMeasuring_recomputesCurrentHistoryAndStatsTogether() {
+        var now = 1_000_000L
         val sensor = FakeLightSensor()
-        val vm = createViewModel(sensor, multiplier = 2f, offset = 10f)
+        val vm = createViewModel(sensor, multiplier = 2f, offset = 10f, clock = { now })
         vm.toggleRunning()
         sensor.emit(100f)
+        now += 10_000L
         sensor.emit(200f)
         val timestampsBefore = vm.history.value.map { it.timestamp }
         assertEquals(listOf(210f, 410f), vm.history.value.map { it.lux })
 
+        now += 10_000L
         vm.updateCalibration(0.5f, -5f)
 
         assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
@@ -301,25 +311,35 @@ class LuxViewModelTest {
     }
 
     @Test
-    fun calibrationChangeWhileWaitingAfterRestart_recomputesRetainedValuesForNextSample() {
+    fun restartAfterCalibrationChange_waitsEmptyThenAppliesLatestCalibrationToFreshSample() {
         val sensor = FakeLightSensor()
         val vm = createViewModel(sensor)
         vm.toggleRunning()
         sensor.emit(100f)
         vm.toggleRunning()
-        vm.toggleRunning()
-        assertEquals(MeasurementState.WAITING_FOR_READING, vm.measurementState.value)
-
         vm.updateCalibration(2f, 5f)
+        assertEquals(MeasurementState.STOPPED, vm.measurementState.value)
         assertEquals(205f, vm.currentLux.value!!, 0f)
         assertEquals(listOf(205f), vm.history.value.map { it.lux })
 
+        vm.toggleRunning()
+        assertEquals(MeasurementState.WAITING_FOR_READING, vm.measurementState.value)
+        assertNull(vm.currentLux.value)
+        assertTrue(vm.history.value.isEmpty())
+        vm.updateCalibration(3f, 0f)
+        assertNull(vm.currentLux.value)
+        assertNull(vm.minLux.value)
+        assertNull(vm.avgLux.value)
+        assertNull(vm.maxLux.value)
+        assertTrue(vm.history.value.isEmpty())
+
         sensor.emit(50f)
         assertEquals(MeasurementState.MEASURING, vm.measurementState.value)
-        assertEquals(105f, vm.currentLux.value!!, 0f)
-        assertEquals(listOf(205f, 105f), vm.history.value.map { it.lux })
-        assertEquals(105f, vm.minLux.value!!, 0f)
-        assertEquals(205f, vm.maxLux.value!!, 0f)
+        assertEquals(150f, vm.currentLux.value!!, 0f)
+        assertEquals(listOf(150f), vm.history.value.map { it.lux })
+        assertEquals(150f, vm.minLux.value!!, 0f)
+        assertEquals(150f, vm.avgLux.value!!, 0f)
+        assertEquals(150f, vm.maxLux.value!!, 0f)
     }
 
     @Test
@@ -350,22 +370,28 @@ class LuxViewModelTest {
 
         vm.toggleRunning()
         dispatcher.scheduler.runCurrent()
-        assertEquals(0L, vm.chartTick.value)
+        // 「开始」会把时间轴重置到开始时刻，但图表不可见时不启动 ticker。
+        assertEquals(1_000L, vm.chartTick.value)
 
-        vm.setChartVisible(true)
+        now = 1_500L
+        dispatcher.scheduler.advanceTimeBy(100)
         dispatcher.scheduler.runCurrent()
         assertEquals(1_000L, vm.chartTick.value)
 
-        now = 1_016L
+        vm.setChartVisible(true)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1_500L, vm.chartTick.value)
+
+        now = 1_516L
         dispatcher.scheduler.advanceTimeBy(16)
         dispatcher.scheduler.runCurrent()
-        assertEquals(1_016L, vm.chartTick.value)
+        assertEquals(1_516L, vm.chartTick.value)
 
         vm.setChartVisible(false)
         now = 5_000L
         dispatcher.scheduler.advanceTimeBy(1_000)
         dispatcher.scheduler.runCurrent()
-        assertEquals(1_016L, vm.chartTick.value)
+        assertEquals(1_516L, vm.chartTick.value)
 
         vm.setChartVisible(true)
         dispatcher.scheduler.runCurrent()
@@ -399,7 +425,7 @@ class LuxViewModelTest {
         assertEquals(300f, vm.currentLux.value!!, 0f)
         assertEquals(listOf(100f, 200f, 300f), vm.history.value.map { it.lux })
         assertEquals(100f, vm.minLux.value!!, 0f)
-        assertEquals(200f, vm.avgLux.value!!, 0f)
+        assertEquals(150f, vm.avgLux.value!!, 0f)
         assertEquals(300f, vm.maxLux.value!!, 0f)
 
         now = 4_000L
@@ -408,6 +434,7 @@ class LuxViewModelTest {
 
         assertEquals(4_000L, vm.chartTick.value)
         assertEquals(listOf(100f, 200f, 300f), vm.history.value.map { it.lux })
+        assertEquals(200f, vm.avgLux.value!!, 0f)
         vm.toggleRunning()
     }
 
@@ -536,5 +563,162 @@ class LuxViewModelTest {
         assertEquals(1, sensor.startCalls)
         assertEquals(SamplingRate.DEFAULT, sensor.activeSamplingRate)
         vm.toggleRunning()
+    }
+
+    @Test
+    fun chartWindow_defaultsTo60Seconds_andZoomIsClampedTo6Through600() {
+        val vm = createViewModel()
+        assertEquals(LuxViewModel.DEFAULT_WINDOW_SECONDS, vm.chartWindowSeconds.value)
+
+        vm.zoomChart(0.1f)
+        assertEquals(600, vm.chartWindowSeconds.value)
+        vm.zoomChart(0.01f)
+        assertEquals(600, vm.chartWindowSeconds.value)
+
+        vm.zoomChart(10f)
+        assertEquals(60, vm.chartWindowSeconds.value)
+
+        vm.zoomChart(1.5f)
+        assertEquals(40, vm.chartWindowSeconds.value)
+
+        val minimumVm = createViewModel()
+        minimumVm.zoomChart(1.5f)
+        assertEquals(40, minimumVm.chartWindowSeconds.value)
+        minimumVm.zoomChart(10f)
+        assertEquals(6, minimumVm.chartWindowSeconds.value)
+        minimumVm.zoomChart(10f)
+        assertEquals(6, minimumVm.chartWindowSeconds.value)
+
+        listOf(0f, -2f, Float.NaN, Float.POSITIVE_INFINITY).forEach { invalid ->
+            minimumVm.zoomChart(invalid)
+            assertEquals("invalid zoom $invalid should be ignored", 6, minimumVm.chartWindowSeconds.value)
+        }
+
+        minimumVm.zoomChart(0.005f)
+        assertEquals(600, minimumVm.chartWindowSeconds.value)
+    }
+
+    @Test
+    fun statsFollowChartZoom_andAlwaysUseTheVisibleWindow() {
+        var now = 910_000L
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, clock = { now })
+        vm.toggleRunning()
+
+        // 10 lux 保持 60 秒（910s..970s），随后 100 lux 保持到 1000s。
+        sensor.emit(10f)
+        now = 970_000L
+        sensor.emit(100f)
+        assertEquals(10f, vm.avgLux.value!!, 0f)
+        assertEquals(10f, vm.minLux.value!!, 0f)
+        assertEquals(100f, vm.maxLux.value!!, 0f)
+
+        now = 1_000_000L
+        vm.zoomChart(0.5f)
+        assertEquals(120, vm.chartWindowSeconds.value)
+        // 120s 窗口：10 占 60s，100 占 30s → (600 + 3000) / 90 = 40。
+        assertEquals(40f, vm.avgLux.value!!, 0f)
+        assertEquals(10f, vm.minLux.value!!, 0f)
+        assertEquals(100f, vm.maxLux.value!!, 0f)
+        assertEquals(100f, vm.currentLux.value!!, 0f)
+
+        vm.zoomChart(4f)
+        assertEquals(30, vm.chartWindowSeconds.value)
+        // 30s 窗口只覆盖 100 lux 保持的时段。
+        assertEquals(100f, vm.avgLux.value!!, 0f)
+        assertEquals(100f, vm.minLux.value!!, 0f)
+        assertEquals(100f, vm.maxLux.value!!, 0f)
+        assertEquals(listOf(10f, 100f), vm.history.value.map { it.lux })
+
+        vm.zoomChart(0.1f)
+        assertEquals(300, vm.chartWindowSeconds.value)
+        assertEquals(40f, vm.avgLux.value!!, 0f)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun tickerSlidesWindowStatsOverTime_evenWhenThereAreNoNewSamplesOrEvents() {
+        var now = 1_000_000L
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, clock = { now })
+        vm.setChartVisible(true)
+        vm.toggleRunning()
+        dispatcher.scheduler.runCurrent()
+
+        sensor.emit(120f)
+        assertEquals(120f, vm.avgLux.value!!, 0f)
+
+        // 30 秒没有新事件，最后一条 120 lux 仍按保持语义计入。
+        now = 1_030_000L
+        dispatcher.scheduler.advanceTimeBy(16)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(120f, vm.avgLux.value!!, 0f)
+
+        sensor.emit(0f)
+        assertEquals(0f, vm.currentLux.value!!, 0f)
+        assertEquals(0f, vm.minLux.value!!, 0f)
+        assertEquals(120f, vm.maxLux.value!!, 0f)
+        assertEquals(120f, vm.avgLux.value!!, 0f)
+
+        // 再过 40 秒：60s 窗口内 120 lux 只占前 20 秒，0 lux 占后 40 秒。
+        now = 1_070_000L
+        dispatcher.scheduler.advanceTimeBy(16)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1_070_000L, vm.chartTick.value)
+        assertEquals(40f, vm.avgLux.value!!, 0f)
+        assertEquals(0f, vm.minLux.value!!, 0f)
+        assertEquals(120f, vm.maxLux.value!!, 0f)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun historyIsRetainedForTenMinutes_andOlderSamplesArePrunedWhenANewOneArrives() {
+        var now = 1_000_000L
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, clock = { now })
+        vm.toggleRunning()
+        sensor.emit(100f)
+
+        now = 1_100_000L
+        sensor.emit(200f)
+        assertEquals(listOf(100f, 200f), vm.history.value.map { it.lux })
+
+        // 距第一条样本 700 秒：超过 600 秒的历史应被裁剪，恰好 600 秒的保留。
+        now = 1_700_000L
+        sensor.emit(300f)
+
+        assertEquals(listOf(1_100_000L, 1_700_000L), vm.history.value.map { it.timestamp })
+        assertEquals(listOf(200f, 300f), vm.history.value.map { it.lux })
+        assertEquals(300f, vm.currentLux.value!!, 0f)
+        vm.toggleRunning()
+    }
+
+    @Test
+    fun stoppedStatsStayFrozenAtStopTime_andZoomStillUsesThatFrozenRange() {
+        var now = 950_000L
+        val sensor = FakeLightSensor()
+        val vm = createViewModel(sensor, clock = { now })
+        vm.toggleRunning()
+        sensor.emit(100f)
+        now = 1_010_000L
+        sensor.emit(200f)
+        now = 1_020_000L
+        vm.toggleRunning()
+
+        assertEquals(MeasurementState.STOPPED, vm.measurementState.value)
+        // 默认 60s：100 lux 占 50s，200 lux 占 10s → 7000/60 ≈ 116.667。
+        assertEquals(116.667f, vm.avgLux.value!!, 0.01f)
+
+        now = 100_000_000L
+        vm.updateCalibration(1f, 0f)
+        assertEquals(116.667f, vm.avgLux.value!!, 0.01f)
+
+        vm.zoomChart(2f)
+        assertEquals(30, vm.chartWindowSeconds.value)
+        // 停止后仍以冻结的 1020s 为窗口末端：100 lux 占 20s，200 lux 占 10s → 133.333。
+        assertEquals(133.333f, vm.avgLux.value!!, 0.01f)
+        assertEquals(100f, vm.minLux.value!!, 0f)
+        assertEquals(200f, vm.maxLux.value!!, 0f)
+        assertEquals(200f, vm.currentLux.value!!, 0f)
     }
 }

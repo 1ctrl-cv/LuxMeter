@@ -11,6 +11,7 @@
     <string name="sensor_unavailable">Light sensor unavailable</string>
     <string name="waiting_for_reading">Waiting for reading…</string>
     <string name="measurement_stopped_last_reading">Stopped · last reading</string>
+    <string name="stats_range_follows_chart">Statistics range: last %1$d s · follows chart zoom</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
     <string name="clear">Clear</string>

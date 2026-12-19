@@ -10,6 +10,7 @@
     <string name="sensor_unavailable">光线传感器不可用</string>
     <string name="waiting_for_reading">等待读数…</string>
     <string name="measurement_stopped_last_reading">已停止 · 上次读数</string>
+    <string name="stats_range_follows_chart">统计范围：最近 %1$d 秒 · 随图表缩放</string>
     <string name="start">开始</string>
     <string name="stop">停止</string>
     <string name="clear">清除</string>
