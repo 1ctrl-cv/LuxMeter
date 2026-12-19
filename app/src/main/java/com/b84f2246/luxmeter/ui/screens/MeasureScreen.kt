@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,8 +97,9 @@ fun MeasureScreen(viewModel: LuxViewModel) {
         measurementState == MeasurementState.SENSOR_UNAVAILABLE ->
             stringResource(R.string.chart_description_unavailable)
         measurementState == MeasurementState.STOPPED && hasStats ->
-            stringResource(
-                R.string.chart_description_stopped_stats,
+            pluralStringResource(
+                R.plurals.chart_description_stopped_stats,
+                chartWindowSeconds,
                 chartWindowSeconds,
                 currentText,
                 displayValue(minLux),
@@ -105,8 +107,9 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                 displayValue(maxLux)
             )
         measurementState == MeasurementState.MEASURING && hasStats ->
-            stringResource(
-                R.string.chart_description_stats,
+            pluralStringResource(
+                R.plurals.chart_description_stats,
+                chartWindowSeconds,
                 chartWindowSeconds,
                 currentText,
                 displayValue(minLux),

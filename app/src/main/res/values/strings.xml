@@ -16,8 +16,14 @@
     <string name="chart_description_no_data">Lux history chart: no data yet.</string>
     <string name="chart_description_waiting">Lux history chart: waiting for the first reading.</string>
     <string name="chart_description_unavailable">Lux history chart: light sensor unavailable.</string>
-    <string name="chart_description_stats">Lux history chart, last %1$d seconds. Current %2$s lux. Minimum %3$s, average %4$s, maximum %5$s lux.</string>
-    <string name="chart_description_stopped_stats">Stopped lux history chart, last %1$d seconds. Last reading %2$s lux. Minimum %3$s, average %4$s, maximum %5$s lux.</string>
+    <plurals name="chart_description_stats">
+        <item quantity="one">Lux history chart, last %1$d second. Current %2$s lux. Minimum %3$s, average %4$s, maximum %5$s lux.</item>
+        <item quantity="other">Lux history chart, last %1$d seconds. Current %2$s lux. Minimum %3$s, average %4$s, maximum %5$s lux.</item>
+    </plurals>
+    <plurals name="chart_description_stopped_stats">
+        <item quantity="one">Stopped lux history chart, last %1$d second. Last reading %2$s lux. Minimum %3$s, average %4$s, maximum %5$s lux.</item>
+        <item quantity="other">Stopped lux history chart, last %1$d seconds. Last reading %2$s lux. Minimum %3$s, average %4$s, maximum %5$s lux.</item>
+    </plurals>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
     <string name="clear">Clear</string>
