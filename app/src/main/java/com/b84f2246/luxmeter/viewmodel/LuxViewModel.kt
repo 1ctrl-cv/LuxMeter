@@ -1,6 +1,7 @@
 package com.b84f2246.luxmeter.viewmodel
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.b84f2246.luxmeter.sensor.LightSensor
@@ -38,7 +39,8 @@ enum class MeasurementState {
 class LuxViewModel @JvmOverloads constructor(
     application: Application,
     private val sensor: LightSensor = LightSensorManager(application),
-    private val clock: () -> Long = { System.currentTimeMillis() }
+    /** 单调毫秒时钟，不受用户调整系统时间或 NTP 校时影响；测试可注入假时钟。 */
+    private val clock: () -> Long = { SystemClock.elapsedRealtime() }
 ) : AndroidViewModel(application) {
 
     companion object {

@@ -61,8 +61,8 @@ fun LuxChart(
             val noDataStyle = TextStyle(color = onSurfaceColor, fontSize = 14.sp)
 
             val windowMs = windowSeconds.coerceAtLeast(1) * 1000L
-            // tick 在运行时由 ViewModel 驱动；停止后保留最后一次 tick，冻结时间轴。
-            val now = if (tick > 0L) tick else System.currentTimeMillis()
+            // tick 来自 ViewModel 的单调时钟；停止后保留最后一次 tick，冻结时间轴。
+            val now = tick
             val startTime = now - windowMs
 
             // ===== 准备可见数据与量程 =====

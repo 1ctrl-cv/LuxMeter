@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -162,8 +163,8 @@ private fun MainApp(
     }
 
     BackHandler(enabled = selectedTab == 0) {
-        val now = System.currentTimeMillis()
-        if (now - lastBackTime < 2000L) {
+        val now = SystemClock.elapsedRealtime()
+        if (lastBackTime != 0L && now - lastBackTime < 2000L) {
             (context as? ComponentActivity)?.finish()
         } else {
             lastBackTime = now
