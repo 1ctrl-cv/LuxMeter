@@ -3,42 +3,10 @@ package com.b84f2246.luxmeter.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-
-private val LightColorScheme = lightColorScheme(
-    primary = LightPrimary,
-    onPrimary = LightOnPrimary,
-    background = LightBackground,
-    surface = LightSurface,
-    onBackground = LightOnBackground,
-    onSurface = LightOnSurface,
-    surfaceVariant = LightSurfaceVariant,
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = DarkOnPrimary,
-    background = DarkBackground,
-    surface = DarkSurface,
-    onBackground = DarkOnBackground,
-    onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceVariant,
-)
-
-private val AmoledColorScheme = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = DarkOnPrimary,
-    background = BlackBackground,
-    surface = BlackSurface,
-    onBackground = DarkOnBackground,
-    onSurface = DarkOnSurface,
-    surfaceVariant = BlackSurfaceVariant,
-)
 
 @Composable
 fun LuxMeterTheme(
@@ -55,11 +23,8 @@ fun LuxMeterTheme(
 
     val colorScheme = when {
         useDark && amoled && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            dynamicDarkColorScheme(context).copy(
-                background = BlackBackground,
-                surface = BlackBackground
-            )
+            // 保留系统动态强调色，但 AMOLED 的所有表面/容器强制纯黑。
+            dynamicDarkColorScheme(LocalContext.current).withPureBlackSurfaces()
         }
         useDark && amoled -> AmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {

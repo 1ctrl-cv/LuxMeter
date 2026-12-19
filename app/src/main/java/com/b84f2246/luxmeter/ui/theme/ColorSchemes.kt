@@ -1,0 +1,127 @@
+package com.b84f2246.luxmeter.ui.theme
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+
+internal val LightColorScheme = lightColorScheme(
+    primary = LightPrimary,
+    onPrimary = LightOnPrimary,
+    primaryContainer = LightPrimaryContainer,
+    onPrimaryContainer = LightOnPrimaryContainer,
+    inversePrimary = LightInversePrimary,
+    secondary = LightSecondary,
+    onSecondary = LightOnSecondary,
+    secondaryContainer = LightSecondaryContainer,
+    onSecondaryContainer = LightOnSecondaryContainer,
+    tertiary = LightTertiary,
+    onTertiary = LightOnTertiary,
+    tertiaryContainer = LightTertiaryContainer,
+    onTertiaryContainer = LightOnTertiaryContainer,
+    background = LightBackground,
+    onBackground = LightOnBackground,
+    surface = LightSurface,
+    onSurface = LightOnSurface,
+    surfaceVariant = LightSurfaceVariant,
+    onSurfaceVariant = LightOnSurfaceVariant,
+    surfaceTint = LightSurfaceTint,
+    inverseSurface = LightInverseSurface,
+    inverseOnSurface = LightInverseOnSurface,
+    error = LightError,
+    onError = LightOnError,
+    errorContainer = LightErrorContainer,
+    onErrorContainer = LightOnErrorContainer,
+    outline = LightOutline,
+    outlineVariant = LightOutlineVariant,
+    scrim = LightScrim,
+    surfaceBright = LightSurfaceBright,
+    surfaceContainer = LightSurfaceContainer,
+    surfaceContainerHigh = LightSurfaceContainerHigh,
+    surfaceContainerHighest = LightSurfaceContainerHighest,
+    surfaceContainerLow = LightSurfaceContainerLow,
+    surfaceContainerLowest = LightSurfaceContainerLowest,
+    surfaceDim = LightSurfaceDim,
+    primaryFixed = LightPrimaryFixed,
+    primaryFixedDim = LightPrimaryFixedDim,
+    onPrimaryFixed = LightOnPrimaryFixed,
+    onPrimaryFixedVariant = LightOnPrimaryFixedVariant,
+    secondaryFixed = LightSecondaryFixed,
+    secondaryFixedDim = LightSecondaryFixedDim,
+    onSecondaryFixed = LightOnSecondaryFixed,
+    onSecondaryFixedVariant = LightOnSecondaryFixedVariant,
+    tertiaryFixed = LightTertiaryFixed,
+    tertiaryFixedDim = LightTertiaryFixedDim,
+    onTertiaryFixed = LightOnTertiaryFixed,
+    onTertiaryFixedVariant = LightOnTertiaryFixedVariant
+)
+
+internal val DarkColorScheme = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
+    inversePrimary = DarkInversePrimary,
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
+    background = DarkBackground,
+    onBackground = DarkOnBackground,
+    surface = DarkSurface,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceTint = DarkSurfaceTint,
+    inverseSurface = DarkInverseSurface,
+    inverseOnSurface = DarkInverseOnSurface,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant,
+    scrim = DarkScrim,
+    surfaceBright = DarkSurfaceBright,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    surfaceContainerHighest = DarkSurfaceContainerHighest,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainerLowest = DarkSurfaceContainerLowest,
+    surfaceDim = DarkSurfaceDim,
+    primaryFixed = DarkPrimaryFixed,
+    primaryFixedDim = DarkPrimaryFixedDim,
+    onPrimaryFixed = DarkOnPrimaryFixed,
+    onPrimaryFixedVariant = DarkOnPrimaryFixedVariant,
+    secondaryFixed = DarkSecondaryFixed,
+    secondaryFixedDim = DarkSecondaryFixedDim,
+    onSecondaryFixed = DarkOnSecondaryFixed,
+    onSecondaryFixedVariant = DarkOnSecondaryFixedVariant,
+    tertiaryFixed = DarkTertiaryFixed,
+    tertiaryFixedDim = DarkTertiaryFixedDim,
+    onTertiaryFixed = DarkOnTertiaryFixed,
+    onTertiaryFixedVariant = DarkOnTertiaryFixedVariant
+)
+
+/**
+ * AMOLED 模式把所有表面与表面容器压到纯黑；强调色、文字色、描边等保持原方案。
+ * 动态取色的深色方案也复用这一处理，这样动态强调色不会带回深灰卡片。
+ */
+internal fun ColorScheme.withPureBlackSurfaces(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceVariant = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceBright = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color.Black,
+    surfaceContainer = Color.Black,
+    surfaceContainerHigh = Color.Black,
+    surfaceContainerHighest = Color.Black
+)
+
+internal val AmoledColorScheme = DarkColorScheme.withPureBlackSurfaces()
