@@ -208,8 +208,17 @@ class LuxViewModel @JvmOverloads constructor(
             .roundToLong()
             .coerceIn(MIN_WINDOW_SECONDS.toLong(), MAX_WINDOW_SECONDS.toLong())
             .toInt()
-        if (nextSeconds == currentSeconds) return
-        _chartWindowSeconds.value = nextSeconds
+        applyChartWindow(nextSeconds)
+    }
+
+    /** 恢复到默认的最近 60 秒窗口，同时按新窗口重算统计。 */
+    fun resetChartZoom() {
+        applyChartWindow(DEFAULT_WINDOW_SECONDS)
+    }
+
+    private fun applyChartWindow(seconds: Int) {
+        if (seconds == _chartWindowSeconds.value) return
+        _chartWindowSeconds.value = seconds
         if (rawHistory.isNotEmpty()) {
             recomputeWindowStats(statsReferenceTime())
         }

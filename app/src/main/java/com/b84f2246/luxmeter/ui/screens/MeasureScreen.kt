@@ -9,12 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -84,6 +89,32 @@ fun MeasureScreen(viewModel: LuxViewModel) {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     val chartData = if (showValues) history else emptyList()
+    val hasStats = showValues && currentLux != null && minLux != null && avgLux != null && maxLux != null
+    val chartDescription = when {
+        measurementState == MeasurementState.WAITING_FOR_READING ->
+            stringResource(R.string.chart_description_waiting)
+        measurementState == MeasurementState.SENSOR_UNAVAILABLE ->
+            stringResource(R.string.chart_description_unavailable)
+        measurementState == MeasurementState.STOPPED && hasStats ->
+            stringResource(
+                R.string.chart_description_stopped_stats,
+                chartWindowSeconds,
+                currentText,
+                displayValue(minLux),
+                displayValue(avgLux),
+                displayValue(maxLux)
+            )
+        measurementState == MeasurementState.MEASURING && hasStats ->
+            stringResource(
+                R.string.chart_description_stats,
+                chartWindowSeconds,
+                currentText,
+                displayValue(minLux),
+                displayValue(avgLux),
+                displayValue(maxLux)
+            )
+        else -> stringResource(R.string.chart_description_no_data)
+    }
 
     Column(
         modifier = Modifier
@@ -165,7 +196,24 @@ fun MeasureScreen(viewModel: LuxViewModel) {
                     tick = chartTick,
                     windowSeconds = chartWindowSeconds,
                     onZoom = viewModel::zoomChart,
+                    chartDescription = chartDescription,
                     modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        if (chartWindowSeconds != LuxViewModel.DEFAULT_WINDOW_SECONDS) {
+            TextButton(
+                onClick = viewModel::resetChartZoom,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(
+                        R.string.reset_chart_zoom,
+                        LuxViewModel.DEFAULT_WINDOW_SECONDS
+                    )
                 )
             }
         }

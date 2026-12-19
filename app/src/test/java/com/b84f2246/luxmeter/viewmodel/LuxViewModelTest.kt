@@ -633,7 +633,23 @@ class LuxViewModelTest {
         vm.zoomChart(0.1f)
         assertEquals(300, vm.chartWindowSeconds.value)
         assertEquals(40f, vm.avgLux.value!!, 0f)
+
+        vm.resetChartZoom()
+        assertEquals(LuxViewModel.DEFAULT_WINDOW_SECONDS, vm.chartWindowSeconds.value)
+        // 恢复默认 60s：10 lux 占 30s，100 lux 占 30s → 55。
+        assertEquals(55f, vm.avgLux.value!!, 0f)
+        assertEquals(10f, vm.minLux.value!!, 0f)
+        assertEquals(100f, vm.maxLux.value!!, 0f)
         vm.toggleRunning()
+    }
+
+    @Test
+    fun resetChartZoom_whenAlreadyDefault_isNoOp() {
+        val vm = createViewModel()
+
+        vm.resetChartZoom()
+
+        assertEquals(60, vm.chartWindowSeconds.value)
     }
 
     @Test

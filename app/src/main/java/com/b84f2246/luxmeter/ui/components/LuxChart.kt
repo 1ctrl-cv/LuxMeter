@@ -16,6 +16,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -31,6 +35,7 @@ fun LuxChart(
     tick: Long,
     windowSeconds: Int,
     onZoom: (Float) -> Unit,
+    chartDescription: String,
     modifier: Modifier = Modifier
 ) {
     val transformState = rememberTransformableState { _, zoomChange, _, _ ->
@@ -50,6 +55,10 @@ fun LuxChart(
             modifier = modifier
                 .fillMaxSize()
                 .transformable(state = transformState)
+                .semantics {
+                    contentDescription = chartDescription
+                    role = Role.Image
+                }
         ) {
             val w = size.width
             val h = size.height
