@@ -24,6 +24,8 @@
     <string name="multiplier">倍数</string>
     <string name="offset">偏移</string>
     <string name="calibration_formula">显示值 = 测量值 × 倍数 + 偏移</string>
+    <string name="calibration_multiplier_invalid">倍数必须为大于 0 的有限数字</string>
+    <string name="calibration_offset_invalid">偏移必须为有限数字</string>
     <string name="project_url">项目地址</string>
     <string name="select_language">选择语言</string>
     <string name="cancel">取消</string>

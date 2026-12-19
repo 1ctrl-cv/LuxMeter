@@ -25,6 +25,8 @@
     <string name="multiplier">Multiplier</string>
     <string name="offset">Offset</string>
     <string name="calibration_formula">Display Value = Measured Value × Multiplier + Offset</string>
+    <string name="calibration_multiplier_invalid">Multiplier must be a finite number greater than 0</string>
+    <string name="calibration_offset_invalid">Offset must be a finite number</string>
     <string name="project_url">Project URL</string>
     <string name="english" translatable="false">English</string>
     <string name="chinese" translatable="false">中文</string>
